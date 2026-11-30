@@ -276,7 +276,7 @@ def ld_home(lang):
 def ld_about(lang, exhibitions):
     """전시 이력을 ExhibitionEvent로. 날짜가 있는 것만, 최근 것부터."""
     ko = lang != "en"
-    rows = [x for x in exhibitions if x.get("start_date") and x.get("end_date")]
+    rows = [x for x in exhibitions if x.get("start_date") and x.get("end_date") and x.get("cv") is not False]   # CV에서 뺀 전시는 검색용 정보에서도 뺀다
     rows = sorted(rows, key=lambda x: str(x.get("start_date")), reverse=True)
     out = []
     for x in rows:
@@ -370,7 +370,8 @@ def cv_competitions(items, lang="ko"):
 
 def cv_exhibitions(exhibitions, lang="ko"):
     en = lang == "en"
-    rows = [x for x in exhibitions if x.get("start_date")]
+    # cv:false = 어드민에서 'CV 노출'을 끈 전시(온라인 개인전 같은 이벤트, 2026-12-01)
+    rows = [x for x in exhibitions if x.get("start_date") and x.get("cv") is not False]
     known = {t for _, _, types in CV_GROUPS for t in types}
     out = []
     for ko_name, en_names, types in CV_GROUPS:

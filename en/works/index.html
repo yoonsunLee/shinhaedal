@@ -1047,6 +1047,7 @@ function workExhibitionLines(workNo){
   if(!workNo) return [];
   var today = todayKST();
   var rows = EXHIBITIONS.filter(function(e){
+    if(e.cv === false) return false;   // 어드민에서 'CV 노출'을 끈 전시(온라인 개인전 같은 이벤트, 2026-12-01)
     return String(e.work_nos||'').split(',').map(function(s){ return s.trim(); }).indexOf(workNo) >= 0;
   });
   var upcoming = rows.filter(function(e){ return String(e.start_date||'') > today; })
