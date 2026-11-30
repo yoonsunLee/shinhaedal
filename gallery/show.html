@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="gallery-variant" content="site">
-<meta name="gallery-build" content="9b3d769b4f41">
+<meta name="gallery-build" content="a9a95ec1b462">
 <link rel="stylesheet" href="../assets/fonts.css">
 <style>
 /* 레이아웃: 화면 전체가 3D 전시장, 그 위에 옻칠처럼 검은 패널이 가장자리에만 얹힌다. 한 가지 어두운 화면으로 고정. */
@@ -429,6 +429,7 @@ const PROMOS = EXHIBITIONS.filter(e => e.start_date && e.end_date && e.home_mode
   .sort((a, b) => (onlineOn(a) ? 0 : 1) - (onlineOn(b) ? 0 : 1) || (a.home_mode === 'pin' ? 0 : 1) - (b.home_mode === 'pin' ? 0 : 1) || homeTypeRank(a.type) - homeTypeRank(b.type)
     || (TODAY >= a.start_date ? 0 : 1) - (TODAY >= b.start_date ? 0 : 1) || String(a.start_date).localeCompare(String(b.start_date)) || String(a.id).localeCompare(String(b.id)))
   .slice(0, HOME_CARDS_MAX);   // 포스터가 없는 전시는 아래 exCard 글씨 카드를 포스터 대신 건다(작가님 2026-11-15)
+const SUN_POSTER = 'posters/online-2026.webp';   // 선글라스 포스터(작가님 2026-11-30 A: 현수막 오른쪽 · 로비 · 전실은 이 그림 그대로)
 const ONLINE_POSTER = ((r) => r && r.poster_url ? SITE + '/' + r.poster_url : 'posters/online-2026.webp')(EXHIBITIONS.find(e => e.id === ONLINE_SHOW.id)), ONLINE_DATES = '2026.11.30 – 12.06';   // 온라인 개인전 포스터(작가님이 준 그림 그대로)
 const onlinePosterOn = () => TODAY >= '2026-11-30' && TODAY <= '2026-12-06';
 const olEx = e => e && e.id === ONLINE_SHOW.id && onlinePosterOn() ? { ...e, type: '온라인 개인전', venue: 'shinhaedal.com', start_date: ONLINE_SHOW.start, end_date: ONLINE_SHOW.end, online: true } : e;
@@ -1153,7 +1154,7 @@ function exhibitSolo(wx, nx, zl, s = 1, by = .95, online = false) {
     font(g, H * .44, 400, FONT_K); g.fillText(solo.type === '개인전' ? '신해달 개인전' : solo.type, 0, H * .82);
   });
   place(head, wx, by + 2.35 * s, Z(1.15), nx, 0);
-  const pSrc = online && onlinePosterOn() ? ONLINE_POSTER : posterSrc(solo);
+  const pSrc = online && onlinePosterOn() ? SUN_POSTER : posterSrc(solo);
   const poster = cutout(pSrc, 1.95 * s, { alpha: false });
   place(poster, wx, by, Z(.65), nx, 0);
   const cap = letters(1.0 * s, 1.4 * s, (g, W, H) => {
@@ -1811,8 +1812,8 @@ function discoRoom() {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
   const edge = new THREE.Mesh(new THREE.PlaneGeometry(PW + .06, PH + .06), new THREE.MeshBasicMaterial({ color: 0x0b0b10, toneMapped: false }));
   face.position.z = .004; g.add(edge, face);
-  const tex = loader.load(ONLINE_POSTER); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso; face.material.map = tex;
-  g.userData.info = { kind: 'NOW ON VIEW · 온라인 개인전', title: (EXHIBITIONS.find(e => e.id === ONLINE_SHOW.id) || {}).title || '', meta: ONLINE_DATES + ' · shinhaedal.com', img: ONLINE_POSTER, links: [[SITE + '/', '홈페이지에서 보기']] };
+  const tex = loader.load(SUN_POSTER); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso; face.material.map = tex;
+  g.userData.info = { kind: 'NOW ON VIEW · 온라인 개인전', title: (EXHIBITIONS.find(e => e.id === ONLINE_SHOW.id) || {}).title || '', meta: ONLINE_DATES + ' · shinhaedal.com', img: SUN_POSTER, links: [[SITE + '/', '홈페이지에서 보기']] };
   pickable(g, g.userData.info);
   place(g, PX, PY, PZ, 1, 0);
   { const l = new THREE.PointLight(0xfff3e0, .9, 3.4, 1.6); l.position.set(PX + 1.0, 2.9, PZ); scene.add(l); }
@@ -5630,7 +5631,7 @@ const banners = [];
     if (ex && ex.poster_url) {
       const img = new Image(); img.crossOrigin = 'anonymous';
       img.onload = () => paint(img);
-      img.src = on2 ? ONLINE_POSTER : posterSrc(ex);
+      img.src = on2 ? SUN_POSTER : posterSrc(ex);
     }
     document.fonts.addEventListener('loadingdone', () => paint());   // 글꼴이 늦게 오면 다시 그린다
     const geo = new THREE.PlaneGeometry(W_, H_, 6, 24);
@@ -5641,7 +5642,7 @@ const banners = [];
     for (const sx of [-1, 1]) boxMM(x + sx * (W_ / 2 - .1) - .02, x + sx * (W_ / 2 - .1) + .02, TOP + .01, TOP + .05, 19.55, 19.9, M.steel);
     banners.push({ mesh, base: geo.attributes.position.array.slice(), h: H_, phase: x });
     if (ex) pickable(mesh, { kind: (upcoming ? `UPCOMING · D-${dday(ex)}` : 'NOW ON VIEW') + ' · ' + ex.type, title: ex.title, meta: on2 ? ONLINE_DATES + ' · shinhaedal.com' : `${dfmt(ex)} · ${ex.venue}`,
-      img: on2 ? ONLINE_POSTER : posterSrc(ex),
+      img: on2 ? SUN_POSTER : posterSrc(ex),
       exTitle: ex.work_nos ? '출품작' : undefined, ex: ex.work_nos ? ex.work_nos.split(',').map(id => (WORKS_INDEX.find(w => w.id === id.trim()) || {}).title || id) : undefined,
       links: [[SITE + '/', '홈페이지에서 보기']], focus: { pos: [x, 27.5], look: [x, 5.0, 19.9] } });
   }
