@@ -484,6 +484,13 @@ def main():
     if not works:
         sys.exit("공개 작품이 0건 — 반영 중단")
 
+    # CV에 안 싣는 전시(어드민 전시 편집 'CV 노출' 체크 → site_settings 'cv_hidden_exhibitions' = [전시 uuid], 2026-12-01).
+    # 온라인 개인전처럼 이벤트로 연 전시. exhibitions.json 에 cv:false 로 내보내고 작품 전시 이력에서 뺀다
+    # (CV · 검색용 정보는 prerender_lists.py, 작품 페이지는 gen_work_share.py, 작품 창은 works/index.html 이 cv:false 를 뺀다)
+    cv_hidden = set()
+    for r in settings_rows:
+        if r.get("key") == "cv_hidden_exhibitions" and isinstance(r.get("value"), list):
+            cv_hidden = {str(v) for v in r["value"]}
     ex_by_id = {e["id"]: e for e in exhibitions}
     ex_of_work = {}
     for l in links:
@@ -506,7 +513,7 @@ def main():
     for w in works:
         work_id = w.get("id")   # 아래 사진 너비 계산에서 w 를 다시 쓰므로 미리 잡아 둔다
         no = s(w["work_no"])
-        mine = [e for e in ex_of_work.get(w["id"], []) if e]
+        mine = [e for e in ex_of_work.get(w["id"], []) if e and str(e.get("id")) not in cv_hidden]
         mine.sort(key=lambda e: s(e.get("start_date")), reverse=True)
 
         my_photos = sorted(photos_of_work.get(w["id"], []), key=lambda r: r.get("sort_order") or 0)
@@ -729,6 +736,8 @@ def main():
             "home_mode": s(e.get("home_mode")) or "auto",
             "home_lead_days": e.get("home_lead_days"),
         })
+        if str(e.get("id")) in cv_hidden:
+            ex_out[-1]["cv"] = False   # CV에 안 싣는 전시만 표시(어드민 미리보기와 같게)
     write_json(os.path.join(data_dir, "exhibitions.json"), ex_out)
     print("exhibitions.json: %d건" % len(ex_out))
 

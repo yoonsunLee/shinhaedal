@@ -92,8 +92,10 @@ def bi(ko, en, tag="span"):
 
 
 def exhibition_lines(work_no, detail, exhibitions, today):
-    rows = [x for x in exhibitions if work_no in [s.strip() for s in str(x.get("work_nos") or "").split(",")]]
-    if not rows:
+    # cv:false(어드민 'CV 노출'을 끈 전시, 2026-12-01)는 작품 전시 이력에서도 뺀다
+    linked = [x for x in exhibitions if work_no in [s.strip() for s in str(x.get("work_nos") or "").split(",")]]
+    rows = [x for x in linked if x.get("cv") is not False]
+    if not linked:
         # exhibitions.json에 연결이 안 된 옛 기록 대비 폴백(국문만 있음)
         return [(False, line.strip(), line.strip()) for line in clean(detail.get("exhibitions")).split("\n") if line.strip()]
 
