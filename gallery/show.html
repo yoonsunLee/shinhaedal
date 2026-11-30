@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="gallery-variant" content="site">
-<meta name="gallery-build" content="82f84cfba8fe">
+<meta name="gallery-build" content="128ca751ce2b">
 <link rel="stylesheet" href="../assets/fonts.css">
 <style>
 /* 레이아웃: 화면 전체가 3D 전시장, 그 위에 옻칠처럼 검은 패널이 가장자리에만 얹힌다. 한 가지 어두운 화면으로 고정. */
@@ -1595,7 +1595,8 @@ const V1_BIO = {
       ['2026', '《LOOPOP》, 더현대 백화점, 서울'], ['2026', '《UNKNOWN VIBE THE BLOOM》, 신라호텔, 서울'], ['2025', '《서울아트쇼》, 코엑스, 서울']]]],
 };   // 방명록 책상 앞 자리(x, z) — 통계·창에서 쓴다
 const HALL1_LI = 14, H2_SI = 3;   // 빛을 줄이며(2026-11-27) 밝기를 맞춘 값: 1관 점광 세기, 2관 벽 조명 기본 세기
-const HALL_CS = .2, HALL_CAPW = .06 + (CAP_W - .08) * HALL_CS;
+const HALL_CS = .4,   // 1관 캡션: 처음(.2)의 2배(작가님 2026-11-30 B '캡션이 너무 작아', 1.5배 · 2.5배 샘플은 지움)
+  HALL_CAPW = .06 + (CAP_W - .08) * HALL_CS;
 const H2_POOL_SOFT = poolMat(.5);   // 2관 빛 번짐: 절반 세기(작가님 2026-11-27 A)
 const HALL_CS2 = .3;   // 2관(어두운 방) 캡션은 1관의 1.5배(작가님 2026-11-27 A: 어두워 안 읽혔다)   // 실제 전시장처럼 작은 캡션(약 24 × 12 cm, 실제 명제표의 1.5배쯤)
 // 벽: o 시작점(걷는 차례의 왼쪽 끝), d 읽는 쪽(보는 사람의 오른쪽), n 방 쪽, len
