@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="gallery-variant" content="site">
-<meta name="gallery-build" content="cf74816c1306">
+<meta name="gallery-build" content="9b3d769b4f41">
 <link rel="stylesheet" href="../assets/fonts.css">
 <style>
 /* 레이아웃: 화면 전체가 3D 전시장, 그 위에 옻칠처럼 검은 패널이 가장자리에만 얹힌다. 한 가지 어두운 화면으로 고정. */
@@ -423,15 +423,16 @@ try { await Promise.race([Promise.all(['700 104px "Noto Sans KR"', '400 44px "No
 const homeTypeRank = t => t === '개인전' ? 0 : ['단체전', '기획전', '특별전'].includes(t) ? 1 : ['아트페어', '팝업'].includes(t) ? 2 : 3;
 const homeLead = e => (e.home_lead_days === null || e.home_lead_days === undefined || e.home_lead_days === '') ? HOME_UPCOMING_DAYS : Number(e.home_lead_days);
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-const ONLINE_SHOW = { id: 'EX-2026-01', start: '2026-11-30', end: '2026-12-06' };   // 신해달 온라인 개인전(갤러리 1관 · 2관). 이 기간이 지나면 저절로 빠진다
+const ONLINE_SHOW = { id: 'EX-2026-20', start: '2026-11-30', end: '2026-12-06' };   // 신해달 온라인 개인전(갤러리 1관 · 2관). 이 기간이 지나면 저절로 빠진다
 const onlineOn = e => e.id === ONLINE_SHOW.id && TODAY <= ONLINE_SHOW.end;
 const PROMOS = EXHIBITIONS.filter(e => e.start_date && e.end_date && e.home_mode !== 'hide' && (TODAY <= e.end_date || onlineOn(e)) && TODAY >= addDays(e.start_date, -homeLead(e)))
   .sort((a, b) => (onlineOn(a) ? 0 : 1) - (onlineOn(b) ? 0 : 1) || (a.home_mode === 'pin' ? 0 : 1) - (b.home_mode === 'pin' ? 0 : 1) || homeTypeRank(a.type) - homeTypeRank(b.type)
     || (TODAY >= a.start_date ? 0 : 1) - (TODAY >= b.start_date ? 0 : 1) || String(a.start_date).localeCompare(String(b.start_date)) || String(a.id).localeCompare(String(b.id)))
   .slice(0, HOME_CARDS_MAX);   // 포스터가 없는 전시는 아래 exCard 글씨 카드를 포스터 대신 건다(작가님 2026-11-15)
-const ONLINE_POSTER = 'posters/online-2026.webp', ONLINE_DATES = '2026.11.30 – 12.06';   // 온라인 개인전 포스터(작가님이 준 그림 그대로)
+const ONLINE_POSTER = ((r) => r && r.poster_url ? SITE + '/' + r.poster_url : 'posters/online-2026.webp')(EXHIBITIONS.find(e => e.id === ONLINE_SHOW.id)), ONLINE_DATES = '2026.11.30 – 12.06';   // 온라인 개인전 포스터(작가님이 준 그림 그대로)
 const onlinePosterOn = () => TODAY >= '2026-11-30' && TODAY <= '2026-12-06';
-const promoFor = (slot = 0) => PROMOS.length ? PROMOS[slot % Math.min(3, PROMOS.length)] : null;
+const olEx = e => e && e.id === ONLINE_SHOW.id && onlinePosterOn() ? { ...e, type: '온라인 개인전', venue: 'shinhaedal.com', start_date: ONLINE_SHOW.start, end_date: ONLINE_SHOW.end, online: true } : e;
+const promoFor = (slot = 0) => PROMOS.length ? olEx(PROMOS[slot % Math.min(3, PROMOS.length)]) : null;
 const LOCAL_POSTERS = new Set(['EX-2026-01']);   // 갤러리 폴더(posters/)에 옮겨 둔 포스터. 없는 것은 홈페이지 주소로 불러온다(아티팩트에서는 안 보임 → 새 전시를 걸면 여기 복사해 넣는다)
 // 포스터가 없는 전시는 홈페이지 전시 카드처럼 글씨로 만든 세로 카드(5:7)를 포스터 자리에 건다(작가님 2026-11-15). 그림 주소(data:)로 돌려주어 포스터를 쓰는 곳 어디서나 그대로 쓴다
 const EX_CARD = new Map();
@@ -450,7 +451,7 @@ function exCard(e) {
   g.fillStyle = 'rgba(239,233,223,.5)'; g.font = `700 30px ${FONT_M}`; g.fillText('SHIN HAEDAL', P, H - 120);
   const url = c.toDataURL('image/png'); EX_CARD.set(e.id, url); return url;
 }
-const posterSrc = e => !e.poster_url ? exCard(e) : LOCAL_POSTERS.has(e.id) ? `posters/${e.id}.webp` : `${SITE}/${e.poster_url}`;
+const posterSrc = e => e.online ? ONLINE_POSTER : !e.poster_url ? exCard(e) : LOCAL_POSTERS.has(e.id) ? `posters/${e.id}.webp` : `${SITE}/${e.poster_url}`;
 const SCALE = 1.5;            // 작품은 실제 크기의 1.5배(작가님 2026-11-26: 1배는 작고 2.5배는 커서 1.5배, 작품관을 서쪽으로 넓힘)
 const LOCAL_IMG = new Set(['HD-2025-001', 'HD-2025-002', 'HD-2025-004', 'HD-2026-001', 'HD-2026-002', 'HD-2026-003', 'HD-2026-004', 'HD-2026-005', 'HD-2026-006', 'HD-2026-007', 'HD-2026-008', 'HD-2026-009', 'HD-2026-010', 'HD-2026-011', 'HD-2026-012']);
 const workImg = w => LOCAL_IMG.has(w.id) ? `img/${w.id}.webp` : `${SITE}/${w.thumb}`;
@@ -1159,7 +1160,7 @@ function exhibitSolo(wx, nx, zl, s = 1, by = .95, online = false) {
     font(g, H * .085, 700, FONT_B); textBlock(g, wrapText(g, solo.title, W), 0, H * .1, H * .1);
     font(g, H * .05, 400, FONT_M, INK2); { const t = solo.title_en || '', w = g.measureText(t).width; if (w > W * .98) font(g, H * .05 * W * .98 / w, 400, FONT_M, INK2); g.fillText(t, 0, H * .3); }   // 긴 영문 제목은 폭에 맞춰 줄인다(잘리지 않게)
     font(g, H * .055, 500, FONT_B); textBlock(g, [exDates(solo), exVenue(solo)], 0, H * .42, H * .075);
-    if (onlineOn(solo)) { font(g, H * .055, 700, FONT_B, '#2f7d6d'); textBlock(g, ['온라인 개인전', `${ONLINE_SHOW.start.replace(/-/g, '.')} – ${ONLINE_SHOW.end.slice(5).replace('-', '.')}`], 0, H * .64, H * .075); }
+    if (onlineOn(solo) && !solo.online) { font(g, H * .055, 700, FONT_B, '#2f7d6d'); textBlock(g, ['온라인 개인전', `${ONLINE_SHOW.start.replace(/-/g, '.')} – ${ONLINE_SHOW.end.slice(5).replace('-', '.')}`], 0, H * .64, H * .075); }
   });
   place(cap, wx, by + .7 * s, Z(2.1), nx, 0);
   const info = { kind: (on ? 'NOW ON VIEW' : 'UPCOMING') + ' · ' + solo.type, title: solo.title, meta: `${exDates(solo)} · ${solo.venue}`, img: pSrc,
@@ -7086,7 +7087,7 @@ me.face = view.yaw = 0; if (''.includes("dbg=1")) { window.__dbg = { openCard, p
     open(); welcomeSet(1); }));
   };
   const enter = () => { if (!welcomeOpen) return; welcomeOpen = false; W.classList.add('gone'); setTimeout(() => { W.hidden = true; }, 500);
-    if (ENTRY) { const s = (SUBNAV[ENTRY] || [])[0], P = PLACES[ENTRY]; jump(s ? s[1] : P.pos, s ? s[2] : P.yaw); } else walkTo = startWalk; };   // 안내도 섹션 첫 단추(법과 권리 / 물빛 통로)와 같은 자리·방향
+    if (ENTRY) { const s = (SUBNAV[ENTRY] || [])[0], P = PLACES[ENTRY]; jump(s ? s[1] : P.pos, s ? s[2] : P.yaw); } else if (onlinePosterOn() && !location.hash) jump([-13.4, 5.2], 1.47); else walkTo = startWalk; };   // 안내도 섹션 첫 단추(법과 권리 / 물빛 통로)와 같은 자리·방향
   go.addEventListener('click', () => { if (ready) enter(); });
   // 작가님 2026-11-20: 다 받으면 입장 버튼을 누르지 않아도 카드가 사라지고 들어간다(막대가 다 찬 걸 잠깐 보여 준 뒤). 소리는 화면을 처음 누를 때 켜진다
   { let t = 0; const auto = () => { if (ready && welcomeOpen && !t) t = setTimeout(enter, 900); }; const iv = setInterval(() => { auto(); if (!welcomeOpen) clearInterval(iv); }, 200); }
