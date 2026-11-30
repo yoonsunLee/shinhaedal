@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="gallery-variant" content="site">
-<meta name="gallery-build" content="a9a95ec1b462">
+<meta name="gallery-build" content="82f84cfba8fe">
 <link rel="stylesheet" href="../assets/fonts.css">
 <style>
 /* 레이아웃: 화면 전체가 3D 전시장, 그 위에 옻칠처럼 검은 패널이 가장자리에만 얹힌다. 한 가지 어두운 화면으로 고정. */
@@ -1689,9 +1689,9 @@ interior('law', [[V1.x0, V1.x1, V1.z0, V1.z1], [V1_IN[0], V1_IN[1], V1.z1 - .2, 
       g.fillStyle = INK_H; g.fillRect(W / 2 - .09 * u, .3 * u, .18 * u, Math.max(1, .0025 * u));
       font(g, .036 * u, 400, FONT_B, INK_S); H2L.forEach((t, k) => g.fillText(t, W / 2, (.4 + k * .062) * u)); }, 700);
     place(note, cx, 1.9, zb - .006, 0, -1);
-    const sign = letters(.5, .14, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; font(g, H * .5, 400, FONT_K, INK_H); g.fillText('방명록', W / 2, H * .55); });
+    const sign = letters(.8, .14, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; font(g, H * .5, 400, FONT_K, INK_H); g.fillText('익명 방명록', W / 2, H * .55); });
     place(sign, cx, 1.16, zb - .006, 0, -1);
-    const info = { gb: true, title: '방명록' };
+    const info = { gb: true, title: '익명 방명록' };
     for (const o of [book, sign, note]) pickable(o, info);
     HALL_GB.push(cx, z0 - .9); }
   // 바닥 화살표(작가님 2026-11-27): 입구로 들어오면 서문부터 보게 왼쪽(서쪽, 조금 남쪽으로)을 가리킨다
@@ -6446,7 +6446,7 @@ const GB_BETA = (new URLSearchParams(location.search).get('gb') || '').slice(0, 
 const gbNow = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const gbCanWrite = () => GB_BETA !== '' || (gbNow() >= GB_OPEN && gbNow() <= GB_CLOSE);
 const gbEl = document.createElement('section');
-gbEl.className = 'modal gb'; gbEl.id = 'gbModal'; gbEl.hidden = true; gbEl.setAttribute('aria-label', '방명록');
+gbEl.className = 'modal gb'; gbEl.id = 'gbModal'; gbEl.hidden = true; gbEl.setAttribute('aria-label', '익명 방명록');
 gbEl.innerHTML = `<div class="modal-in">
   <div class="gb-ask" id="gbAsk">
     <h2>조개 도장을 받았어요</h2>
@@ -6454,8 +6454,8 @@ gbEl.innerHTML = `<div class="modal-in">
     <div class="row"><button id="gbAskGo">남기기</button><button class="ghost" id="gbAskClose">닫기</button><button class="ghost" id="gbAskNever">다시 보지 않기</button></div>
   </div>
   <div class="gb-write" id="gbWrite">
-    <h2>방명록</h2>
-    <p class="gb-lead" id="gbLead" hidden>익명 방명록을 작성해주시면, 컬렉팅된 신해달 작가의 작품을 볼 수 있는 시크릿관에 입장하실 수 있습니다.</p>
+    <h2>익명 방명록</h2>
+    <p class="gb-lead" id="gbLead" hidden>흔적이 남지 않는 익명 방명록입니다. 남겨 주신 글은 작가에게 힘과 응원이 됩니다.<br>작성해주시면, 컬렉팅된 신해달 작가의 작품을 볼 수 있는 시크릿관에 입장하실 수 있습니다.</p>
     <div class="gb-idbox" id="gbIdBox"><label class="gb-lab" for="gbId">아이디</label><input class="gb-id" id="gbId" type="text" readonly tabindex="-1" value=""></div>
     <textarea id="gbText" maxlength="${GB_MAX}" rows="6" aria-label="방명록 글"></textarea>
     <p class="gb-foot"><span>남긴 글은 작가와 나만 볼 수 있어요.</span><span id="gbCount">0/${GB_MAX}</span></p>
@@ -6472,7 +6472,7 @@ document.body.appendChild(gbEl);
 .gb .gb-ask .lead { margin: 12px 0 0; line-height: 1.6; text-align: center; }
 .gb .row { margin-top: 24px; }
 .gb .gb-write h2 { margin-bottom: 22px; }
-.gb .gb-lead { margin: -8px 0 20px; text-align: center; line-height: 1.6; font-size: 14px; color: #d9d1c4; }
+.gb .gb-lead { margin: -8px 0 20px; text-align: left; line-height: 1.6; font-size: 14px; color: #d9d1c4; }
 .gb .gb-lead[hidden] { display: none; }
 .gb .gb-idbox { margin-bottom: 18px; }
 .gb .gb-idbox[hidden] { display: none; }
@@ -6510,7 +6510,7 @@ async function gbEnsureId() {
 }
 function gbShowId() { gb$('gbId').value = gbMe ? gbMe.id : ''; }
 async function gbOpenWrite(from) {
-  gb$('gbLead').hidden = from !== 'gate';
+  gb$('gbLead').hidden = false;   // 안내 문장은 늘 보인다(작가님 2026-11-30)
   gb$('gbAsk').hidden = true; gb$('gbWrite').hidden = false; gbEl.hidden = false; gbMsg(''); gbRenderMine();
   const can = gbCanWrite();
   gb$('gbText').hidden = !can; gb$('gbSend').hidden = !can; gb$('gbText').parentElement.querySelector('.gb-foot').hidden = !can;
