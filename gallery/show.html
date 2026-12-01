@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="gallery-variant" content="site">
-<meta name="gallery-build" content="128ca751ce2b">
+<meta name="gallery-build" content="fe827663c76c">
 <link rel="stylesheet" href="../assets/fonts.css">
 <style>
 /* 레이아웃: 화면 전체가 3D 전시장, 그 위에 옻칠처럼 검은 패널이 가장자리에만 얹힌다. 한 가지 어두운 화면으로 고정. */
@@ -105,6 +105,8 @@ button { font: inherit; color: inherit; }
   background: rgba(19,16,14,.72); border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px; font-size: 12.5px; color: var(--muted);
   white-space: nowrap; pointer-events: none; transition: opacity .6s; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; }
 .hint.gone { opacity: 0; }
+body:has(.card:not(.closed)) .hint, body:has(#map:not([hidden])) .hint { opacity: 0; }
+@media (max-width: 520px) { .hint { white-space: normal; text-overflow: clip; text-align: center; border-radius: 14px; width: max-content; line-height: 1.45; } }
 .swim-out { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 58px); background: rgba(19,16,14,.78);
   border: 1px solid var(--line); border-radius: 999px; padding: 9px 18px; font: inherit; font-size: 13.5px; color: var(--fg, #f3ece0); cursor: pointer; }
 .swim-out[hidden] { display: none; }
@@ -1598,6 +1600,28 @@ const HALL1_LI = 14, H2_SI = 3;   // 빛을 줄이며(2026-11-27) 밝기를 맞�
 const HALL_CS = .4,   // 1관 캡션: 처음(.2)의 2배(작가님 2026-11-30 B '캡션이 너무 작아', 1.5배 · 2.5배 샘플은 지움)
   HALL_CAPW = .06 + (CAP_W - .08) * HALL_CS;
 const H2_POOL_SOFT = poolMat(.5);   // 2관 빛 번짐: 절반 세기(작가님 2026-11-27 A)
+// 시안(2026-12-01, 리디자인 3단계): 1관 분위기 세 안. ?look=가 갤러리 대비 · 나 확산 천장 · 다 칠흑 나전함. 바닥·벽·천장·빛만 바꾸고 작품 사진은 그대로. 작가님이 고르면 정리한다
+const LOOK = ({ '가': 'a', '나': 'b', '다': 'c', a: 'a', b: 'b', c: 'c' })[''] || '';
+const lookFloor = {
+  a: () => std({ roughness: .78, map: canvasTex(1024, 1024, (g, w, h) => {   // 따뜻한 회색 무광 콘크리트, 4 m 판(줄눈 가늘게)
+    const r = rng(11); g.fillStyle = '#8d877f'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) { const x = r() * w, y = r() * h, rr = 60 + r() * 220, c = g.createRadialGradient(x, y, 0, x, y, rr), d = r() < .5 ? '0,0,0' : '255,250,240'; c.addColorStop(0, `rgba(${d},${.04 + r() * .05})`); c.addColorStop(1, `rgba(${d},0)`); g.fillStyle = c; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    speckle(g, w, h, 9000, 2, ['#6f6a63', '#a29b92', '#7c766e'], .35, r);
+    g.fillStyle = 'rgba(40,36,32,.45)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); }) }),
+  b: () => std({ roughness: .45, map: canvasTex(1024, 1024, (g, w, h) => {   // 밝은 회색 테라초, 줄눈 없음
+    const r = rng(23); g.fillStyle = '#d6d3cc'; g.fillRect(0, 0, w, h);
+    speckle(g, w, h, 5000, 7, ['#b9b4ab', '#8f8a82', '#ece9e2', '#a7a097', '#c9c1b2'], .8, r);
+    speckle(g, w, h, 600, 12, ['#7d776f', '#e8e3d8', '#b0a593'], .7, r); }) }),
+  c: () => new THREE.MeshPhysicalMaterial({ color: 0x1b1a1c, roughness: .32, clearcoat: .5, clearcoatRoughness: .3 }),   // 무광 검은 칠(약한 반사)
+};
+// 벽 구석 그늘(굽기 전 임시): 바닥 쪽과 천장 쪽 벽을 조금 어둡게
+function lookWallAO(m, lo, hi, key) {
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <dithering_fragment>', `gl_FragColor.rgb *= mix(${lo.toFixed(2)}, 1.0, smoothstep(0.0, .55, vWY)) * mix(${hi.toFixed(2)}, 1.0, smoothstep(3.6, 2.7, vWY));\n#include <dithering_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'lookAO' + key;
+}
 const HALL_CS2 = .3;   // 2관(어두운 방) 캡션은 1관의 1.5배(작가님 2026-11-27 A: 어두워 안 읽혔다)   // 실제 전시장처럼 작은 캡션(약 24 × 12 cm, 실제 명제표의 1.5배쯤)
 // 벽: o 시작점(걷는 차례의 왼쪽 끝), d 읽는 쪽(보는 사람의 오른쪽), n 방 쪽, len
 const VW = (name, o, n, len) => ({ name: '작품관 · 1관 ' + name, o, n, d: [n[1], -n[0]], len });
@@ -1628,10 +1652,43 @@ const V1_HANG = [
 interior('law', [[V1.x0, V1.x1, V1.z0, V1.z1], [V1_IN[0], V1_IN[1], V1.z1 - .2, V1.z1 + .3]], [V1.x0 - .25, V1.x1 + .15, V1.z0 - .25, V1.z1 - .05, V1.h + .3], () => {   // 동쪽 테두리는 중정(-10.4)에 닿지 않게(닿으면 1관 안에서 중정 바닥을 숨긴다)
   const W = M.white.clone(), T2 = [2.4, 2.4];
   W.color.setScalar(.9);   // 흰 벽(지금 가상 작품관처럼 밝게, 작가님 2026-11-27). 빛 웅덩이가 살 만큼만 낮춤
+  if (LOOK === 'a') { W.color.setScalar(.84); lookWallAO(W, .72, .8, 'a'); }
+  if (LOOK === 'b') { W.color.setScalar(.92); lookWallAO(W, .85, .97, 'b'); }
+  if (LOOK === 'c') { W.color.set(0x2a2724); W.map = null; lookWallAO(W, .7, .85, 'c'); }
   const wall = (x0, x1, y0, y1, z0, z1, col = true) => { const m = boxMM(x0, x1, y0, y1, z0, z1, W, T2); blockers.push(m); if (col) solid(x0, x1, z0, z1); return m; };
-  ground(V1.x0, V1.x1, V1.z0, V1.z1, .04, M.stone, 2.4);
-  ground(V1_IN[0], V1_IN[1], V1.z1 - .05, V1.z1 + .3, .04, M.stone, 2.4);
-  boxMM(V1.x0 - .2, V1.x1 + .2, V1.h, V1.h + .1, V1.z0 - .2, V1.z1, W);   // 흰 천장
+  const FL = LOOK ? lookFloor[LOOK]() : M.stone, FT = LOOK === 'a' ? 4 : LOOK === 'b' ? 2 : 2.4;
+  ground(V1.x0, V1.x1, V1.z0, V1.z1, .04, FL, FT);
+  ground(V1_IN[0], V1_IN[1], V1.z1 - .05, V1.z1 + .3, .04, FL, FT);
+  const CEIL = LOOK === 'a' ? new THREE.MeshBasicMaterial({ color: 0x2f2d2b })   // 빛을 안 받는 짙은 천장(점광이 천장에 얼룩을 만들지 않게)
+    : LOOK === 'b' ? new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: canvasTex(512, 512, (g, w, h) => {   // 빛나는 간유리 천장, 3 m 칸
+      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .7); gr.addColorStop(0, '#fffdf8'); gr.addColorStop(1, '#eeeae2'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#b9b4aa'; g.fillRect(0, 0, w, 3); g.fillRect(0, 0, 3, h); }, [1, 1]) })
+    : LOOK === 'c' ? new THREE.MeshBasicMaterial({ color: 0x1f1d1b }) : W;
+  if (LOOK === 'b') { const c = boxMM(V1.x0 - .2, V1.x1 + .2, V1.h, V1.h + .1, V1.z0 - .2, V1.z1, CEIL, [3, 3]); }   // 간유리 천장: 3 m 칸
+  else boxMM(V1.x0 - .2, V1.x1 + .2, V1.h, V1.h + .1, V1.z0 - .2, V1.z1, CEIL);   // 천장
+  if (LOOK) {   // 벽 밑 바닥 그늘(굽기 전 임시)
+    const sh = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, [1, 1], false);
+    const shM = new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false, opacity: LOOK === 'c' ? .5 : .32, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const strip = (cx, cz, len, ry) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(len, .55), shM); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; g.add(m); g.position.set(cx, .043, cz); g.rotation.y = ry; scene.add(g); };
+    const cx = (V1.x0 + V1.x1) / 2, cz = (V1.z0 + V1.z1) / 2, SWz = V1.z1 - .2;
+    strip(cx, V1.z0 + .275, V1.x1 - V1.x0, 0); strip(cx, SWz - .275, V1.x1 - V1.x0, Math.PI);
+    strip(V1.x0 + .275, cz, V1.z1 - V1.z0, Math.PI / 2); strip(V1.x1 - .275, cz, V1.z1 - V1.z0, -Math.PI / 2);
+  }
+  if (LOOK === 'a') {   // 천장 트랙 두 줄(벽에서 1.6 m) + 작품 쪽으로 기운 조명 머리
+    const blk = std({ color: 0x141414, roughness: .5 }), y = V1.h - .02;
+    for (const z of [V1.z0 + 1.6, V1.z1 - .2 - 1.6]) { boxMM(V1.x0 + .6, V1.x1 - .6, y - .035, y, z - .02, z + .02, blk);
+      for (let x = V1.x0 + 1.2; x < V1.x1 - 1; x += 1.6) { const hd = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .16, 16), blk); hd.position.set(x, y - .13, z + (z < 0 ? -.03 : .03)); hd.rotation.x = z < (V1.z0 + V1.z1) / 2 ? .5 : -.5; scene.add(hd); } }
+    for (const x of [V1.x0 + 1.6, V1.x1 - 1.6]) boxMM(x - .02, x + .02, y - .035, y, V1.z0 + 2.2, V1.z1 - 2.4, blk);
+  }
+  if (LOOK === 'c') {   // 걸레받이 자개 띠
+    const nb = M.nacre, t = .012, y0 = .1, y1 = .118, SWz = V1.z1 - .2 - .006;
+    boxMM(V1.x0, V1.x1, y0, y1, V1.z0, V1.z0 + t, nb); boxMM(V1.x0, V1.x0 + t, y0, y1, V1.z0, SWz, nb); boxMM(V1.x1 - t, V1.x1, y0, y1, V1.z0, SWz, nb);
+    boxMM(V1.x0, V1_IN[0], y0, y1, SWz - t, SWz, nb); boxMM(V1_IN[1], V1_OUT[0], y0, y1, SWz - t, SWz, nb);
+  }
+  if (LOOK === 'a') POOL_M['작품'] = new THREE.MeshBasicMaterial({ map: canvasTex(256, 256, (g, w, h) => {   // 트랙 조명이 벽에 그리는 빛(위가 또렷한 타원)
+    const gr = g.createRadialGradient(w / 2, h * .42, 0, w / 2, h * .5, w * .52); gr.addColorStop(0, 'rgba(255,236,206,.95)'); gr.addColorStop(.55, 'rgba(255,234,204,.75)'); gr.addColorStop(.85, 'rgba(255,232,200,.18)'); gr.addColorStop(1, 'rgba(255,232,200,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  if (LOOK === 'b') POOL_M['작품'] = poolMat(.45);
   // 벽 1(서) · 벽 2(북) · 벽 3(동, 실제 문 자리까지 막음)
   wall(V1.x0 - .2, V1.x0, 0, V1.h, V1.z0 - .2, V1.z1);
   wall(V1.x0 - .2, V1.x1 + .2, 0, V1.h, V1.z0 - .2, V1.z0);
@@ -1652,7 +1709,7 @@ interior('law', [[V1.x0, V1.x1, V1.z0, V1.z1], [V1_IN[0], V1_IN[1], V1.z1 - .2, 
   { const g = [V1_OUT[0], V1_OUT[1], V1.z1 - .4, V1.z1 - .2]; g.gate = true; colliders.push(g); }   // 2관 문 잠금(작가님 2026-11-27 A): 방명록을 남기면 열린다(guestbook.js GB_GATE_LOCKED)
   // 빛: 방 전체를 고르게 밝게(3줄 × 2줄)
   // 가볍게(작가님 2026-11-27 A): 빛 12개(4 × 3) → 3개(한 줄). 빛 하나하나를 모든 벽·바닥이 늘 계산해서 갤러리 전체가 무거웠다
-  for (let i = 0; i < 3; i++) { const x = V1.x0 + 3.2 + (V1.x1 - V1.x0 - 6.4) * i / 2, z = (V1.z0 + V1.z1) / 2; const l = new THREE.PointLight(0xfff6ea, HALL1_LI, 16, 1.2); l.position.set(x, V1.h - .4, z); scene.add(l); }
+  for (let i = 0; i < 3; i++) { const x = V1.x0 + 3.2 + (V1.x1 - V1.x0 - 6.4) * i / 2, z = (V1.z0 + V1.z1) / 2; const l = new THREE.PointLight(LOOK === 'a' ? 0xffdcb4 : LOOK === 'b' ? 0xffefdc : LOOK === 'c' ? 0xffd6a8 : 0xfff6ea, LOOK === 'a' ? 7 : LOOK === 'c' ? 2.5 : HALL1_LI, 16, 1.2); l.position.set(x, V1.h - .4, z); scene.add(l); }
   // 서문(A2) · 작가소개(A4): 작가님이 주신 판 그대로(2026-11-27). 누르면 같은 글이 창으로 뜬다
   const at = (F, f) => [F.o[0] + F.d[0] * F.len * f, F.o[1] + F.d[1] * F.len * f];
   // 판은 그림 그대로 건다(cutout은 아래 끝이 기준이라 가운데 높이에서 반만큼 내린다)
@@ -1705,9 +1762,10 @@ interior('law', [[V1.x0, V1.x1, V1.z0, V1.z1], [V1_IN[0], V1_IN[1], V1.z1 - .2, 
     const cw = (CAP_W - .08) * HALL_CS;
     const capAt = cap === 'L' ? [x - dx * (ww / 2 + .06 + cw / 2) + nx * .01, z - dz * (ww / 2 + .06 + cw / 2) + nz * .01, null, true]
       : cap === 'B' ? [x + nx * .01, z + nz * .01, cy - hh / 2 - .05 - CAP_H * HALL_CS / 2] : undefined;
-    putWork(w, ww, hh, x, cy, z, F.n, F.d, false, F.name, capAt);
+    putWork(w, ww, hh, x, cy, z, F.n, F.d, LOOK === 'c', F.name, capAt);   // 다(어두운 벽): 밝은 글자 캡션
   }
   if (HALL_LEFT.length) console.warn('1관: 자료에 없는 작품', HALL_LEFT);
+  if (false) window.__hallWP = workPlaced.map(p => ({ id: p.w.id, at: p.at }));   // 시안 화면 찍기용(고르면 지운다)
   // 벽 3 왼쪽 끝(벽 2 모서리에서 약 1.4 m 띄움, 작가님 2026-11-27): 주름 종이 전시대 위 아트토이 셋 + 그 위 ⓒ신해달 명판(작가님 2026-11-27, 보라색 카드는 만들지 않음)
   { const [x, z] = at(WALL3, .17), px = x - .3, PH = 1.05, PW = .42;
     const pleat = canvasTex(256, 64, (g, w, h) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#efe9dc' : '#ddd5c4'; g.fillRect(i * w / 16, 0, w / 16, h); } }, [1, 1]);
@@ -3528,6 +3586,10 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
         for (let z = PGz - half - .75; z <= PGz + half + .8; z += .7) list.push([xF + .35, z, .8 + .2 * r(), .68, 1.15, PG.h + .2]);
         // 문 양옆 모서리: 문틀 높이까지 오는 키 큰 덤불 한 덩이씩(옆 덤불 꼭대기와 문 위 줄 사이의 틈을 메움). 문 구멍(반폭 1.58)은 비운다
         for (const sd of [-1, 1]) { const z = PGz + sd * (half + .55), x = xF + .45; list.push([x, z, .66, 1.85, 1.15, 1.55]); solid(x - .4, x + .4, z - .4, z + .4); }
+        { let sd2 = 913; const q = () => (sd2 = sd2 * 16807 % 2147483647) / 2147483647;   // 앞 낮은 덤불 두 줄(작가님 2026-12-01 B2 2번)
+          const rows = [[1.15, .45, .62, .7, .55], [2.0, .3, .42, .36, .5]];
+          for (const [dx, R0, R1, h0, st] of rows) for (let z = PGz - 6.4 + q() * st; z <= PGz + 6.4; z += st + q() * .25) { const dz = Math.abs(z - PGz); if (dz < half + .5) continue;
+            const R = R0 + (R1 - R0) * q(), x = xF + dx + (q() - .5) * .35, h = h0 * (.8 + .4 * q()) * (1 - smooth(half + 2, 6.6, dz) * .3); list.push([x, z, R, h, 1.15, -.12]); solid(x - R * .6, x + R * .6, z - R * .6, z + R * .6); } }
       }
       const IM = new THREE.InstancedMesh(g, m, list.length), Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
       list.forEach(([x, z, rr, h, back, y = -.15], i) => {
@@ -4631,7 +4693,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
           // 건물 밑동 이끼·흙 얼룩(아트 디렉터 제안, 작가님 2026-11-21): 크림 벽 아래 0.9 m, 문 계단은 비움
           { const stT = tex('ip/new/forest/wall-base-grime.webp');   // GPT 그림(작가님 2026-11-21)
             stT.wrapS = THREE.RepeatWrapping;
-            const strip = (x0, z0, x1, z1, ry) => { const L = Math.hypot(x1 - x0, z1 - z0), t = stT.clone(); t.repeat.set(L / 7.2, 1); t.needsUpdate = true; const m = new THREE.Mesh(new THREE.PlaneGeometry(L, .9), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+            const strip = (x0, z0, x1, z1, ry) => { const L = Math.hypot(x1 - x0, z1 - z0), pg = new THREE.PlaneGeometry(L, .9); { const uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / 7.2); } const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: stT, transparent: true, depthWrite: false, toneMapped: false }));
               m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.material.polygonOffsetUnits = -4; m.position.set((x0 + x1) / 2 + Math.sin(ry) * .03, .45, (z0 + z1) / 2 + Math.cos(ry) * .03); m.rotation.y = ry; m.renderOrder = 3; scene.add(m); };   // 벽에서 3 cm 띄움(벽과 겹쳐 움직일 때 지글거렸다)
             strip(42.05, 37.2, 42.05, 45.5, Math.PI / 2); strip(42.05, 50.5, 42.05, 58.8, Math.PI / 2); strip(36, 36.98, 42.2, 36.98, Math.PI); strip(36, 59.02, 42.2, 59.02, 0); }
         }
@@ -4771,6 +4833,9 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
             o.material = spec.glow ? new THREE.MeshBasicMaterial({ color: spec.c, toneMapped: false })
               : new THREE.MeshBasicMaterial({ color: spec.c, map: spec.t || null, lightMap: PSTYLE === 2 ? null : lmT[key], lightMapIntensity: scale * Math.PI / 7.5, toneMapped: false });
             if (key === 'Deck') floors.push(o); if (key === 'Hall') blockers.push(o);
+            if (key === 'Hall' && !spec.glow) { const hm = o.material; hm.customProgramCacheKey = () => 'poolHallTop';
+              hm.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY, vNy;').replace('#include <project_vertex>', '#include <project_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y; vNy = normalize(mat3(modelMatrix) * normal).y;');
+                sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY, vNy;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1. - smoothstep(2.0, 2.5, vWY) * step(abs(vNy), .5);'); }; }
             if (key !== 'Ropes' && key !== 'Basin') { const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 35), inkM); e.position.copy(o.position); e.quaternion.copy(o.quaternion); e.scale.copy(o.scale); o.parent.add(e); } });
           gl.scene.traverse(o => { if (o.name === 'Ropes') ropes = o; });
           grp.add(gl.scene); interiorKey = '';
@@ -6102,7 +6167,7 @@ const WALK_K = 1;   // 시험용으로 걸음 2배(작가님). 완성되면 1로
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const PLACES = {
   outside: { pos: [0, 31], yaw: 0 }, lobby: { pos: [0, 17.2], yaw: 0 }, artist: { pos: [-12.8, 14.2], yaw: Math.PI / 2 }, works: { pos: HALL1_INTRO, yaw: Math.PI },   // 작품관 = 1관: 전시 서문 앞(작가님 2026-11-27)
-  court: { pos: [0, 6.6], yaw: 0 }, ip: { pos: [10.85, -4.5], yaw: -Math.PI / 2 },   /* 물빛 통로 안쪽 끝에서 해변 문을 보고(작가님 2026-11-20: 문 앞에서 벽을 보고 섰다) */ obong: { pos: [0, -13.5], yaw: 0 }, lounge: { pos: [12.6, 13.8], yaw: -Math.PI / 2 },
+  court: { pos: [0, 6.6], yaw: 0 }, ip: { pos: [11.8, -4.5], yaw: -Math.PI / 2 },   /* 물빛 통로 안쪽 끝에서 해변 문을 보고(작가님 2026-11-20: 문 앞에서 벽을 보고 섰다) */ obong: { pos: [0, -13.5], yaw: 0 }, lounge: { pos: [12.6, 13.8], yaw: -Math.PI / 2 },
 };
 let walkTo = null, focus = null;   // focus: 작품을 보는 동안 카메라가 따로 선다
 const fadeEl = document.getElementById('fade');
@@ -6813,7 +6878,7 @@ function inkRender() {
             float e = max(smoothstep(.06, .16, zs), smoothstep(.22, .45, cs) * .8);
             vec2 g = gl_FragCoord.xy;
             e *= .75 + .25 * h(floor(g / 3.));                       // 손그림처럼 선이 조금씩 끊긴다
-            if (steps > 0.) { float l = lum(c); float f = l * steps, b = floor(f); float q = (b + smoothstep(.3, .7, f - b)) / steps; c *= mix(1., q / max(l, .02), .55); }   // 명암을 몇 단으로
+            if (steps > 0.) { float l = lum(c); float f = l * steps, b = floor(f); float q = (b + smoothstep(.3, .7, f - b)) / steps; c *= mix(1., q / max(l, .02), .55 * texture2D(tC, vUv).a); }   // 명암을 몇 단으로
             float pen = h(floor(vec2(g.x + g.y * .7, g.y - g.x * .4) / vec2(1.2, 5.)));   // 색연필 사선 결
             c *= .95 + .07 * pen; c = mix(c, c * vec3(1.02,1.0,.97), .5);
             c = mix(c, ink, clamp(e, 0., 1.) * .9);
