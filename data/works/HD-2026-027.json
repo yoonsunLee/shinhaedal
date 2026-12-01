@@ -16,15 +16,5 @@
   "detail": "assets/works/HD-2026-027/detail.webp",
   "large": "assets/works/HD-2026-027/large.webp"
  },
- "audio": null,
- "photos": [
-  {
-   "thumb": "assets/works/HD-2026-027/photo0/thumb.webp",
-   "detail": "assets/works/HD-2026-027/photo0/detail.webp",
-   "large": "assets/works/HD-2026-027/photo0/large.webp",
-   "caption": "",
-   "caption_en": "",
-   "alt": ""
-  }
- ]
+ "audio": null
 }

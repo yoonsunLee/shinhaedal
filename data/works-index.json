@@ -93,20 +93,20 @@
   "has_audio": false,
   "series_key": "n-th-derivative",
   "series_order": null,
-  "tw": 556,
-  "th": 560,
+  "tw": 560,
+  "th": 559,
   "thumb_set": [
    [
     "assets/works/HD-2026-027/thumb320.webp",
-    318
+    320
    ],
    [
     "assets/works/HD-2026-027/thumb.webp",
-    556
+    560
    ],
    [
     "assets/works/HD-2026-027/thumb700.webp",
-    695
+    700
    ]
   ]
  },
