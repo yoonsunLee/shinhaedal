@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="gallery-variant" content="site">
-<meta name="gallery-build" content="fe827663c76c">
+<meta name="gallery-build" content="567f18aab0b6">
 <link rel="stylesheet" href="../assets/fonts.css">
 <style>
 /* 레이아웃: 화면 전체가 3D 전시장, 그 위에 옻칠처럼 검은 패널이 가장자리에만 얹힌다. 한 가지 어두운 화면으로 고정. */
@@ -1706,7 +1706,7 @@ interior('law', [[V1.x0, V1.x1, V1.z0, V1.z1], [V1_IN[0], V1_IN[1], V1.z1 - .2, 
     boxMM(a, a + .012, 0, DHI, zA, zB, lin); boxMM(b - .012, b, 0, DHI, zA, zB, lin); boxMM(a, b, DHI - .012, DHI, zA, zB, lin); }
   { const a = V1_OUT[0], b = V1_OUT[1], f = .08, zi = V1.z1 - .2, wd = M.wood;   // 출구: 짙은 나무 문틀(열린 문). 문 너머로 2관이 보이고, 지나가면 2관 입구로 이어진다(아래 portal)
     boxMM(a - f, a, 0, DH + f, zi - .04, zi + .02, wd); boxMM(b, b + f, 0, DH + f, zi - .04, zi + .02, wd); boxMM(a - f, b + f, DH, DH + f, zi - .04, zi + .02, wd); }
-  { const g = [V1_OUT[0], V1_OUT[1], V1.z1 - .4, V1.z1 - .2]; g.gate = true; colliders.push(g); }   // 2관 문 잠금(작가님 2026-11-27 A): 방명록을 남기면 열린다(guestbook.js GB_GATE_LOCKED)
+  // 2관 문 잠금은 뺐다(작가님 2026-12-01 '방명록 안 적어도 시크릿관에 그냥 들어가게'). 방명록은 문 왼쪽 책상을 누르면 쓴다
   // 빛: 방 전체를 고르게 밝게(3줄 × 2줄)
   // 가볍게(작가님 2026-11-27 A): 빛 12개(4 × 3) → 3개(한 줄). 빛 하나하나를 모든 벽·바닥이 늘 계산해서 갤러리 전체가 무거웠다
   for (let i = 0; i < 3; i++) { const x = V1.x0 + 3.2 + (V1.x1 - V1.x0 - 6.4) * i / 2, z = (V1.z0 + V1.z1) / 2; const l = new THREE.PointLight(LOOK === 'a' ? 0xffdcb4 : LOOK === 'b' ? 0xffefdc : LOOK === 'c' ? 0xffd6a8 : 0xfff6ea, LOOK === 'a' ? 7 : LOOK === 'c' ? 2.5 : HALL1_LI, 16, 1.2); l.position.set(x, V1.h - .4, z); scene.add(l); }
@@ -1724,7 +1724,7 @@ interior('law', [[V1.x0, V1.x1, V1.z0, V1.z1], [V1_IN[0], V1_IN[1], V1.z1 - .2, 
     pickable(p, { kind: '작가소개', title: `${B.name} · ${B.en}`, meta: B.role, body: [B.lead, ...B.intro].join('\n\n'),
       ex: [...B.left, ...B.right].flatMap(([h, rows]) => rows.map(r => Array.isArray(r) ? `${r[0]} ${r[1]}` : r)), exTitle: 'CV', links: [[`${SITE}/cv/`, 'CV 페이지']] }); }
   // 방명록 책상(작가님 2026-11-27): 펼친 책 + 펜, 벽에 '방명록' 작은 판. 누르면 쓰는 창(guestbook.js)
-  //   자리: 2관(시크릿관) 문 왼쪽, 입구 쪽 벽(작가님 2026-11-27 '2관 입구 쪽으로'). 방명록을 남겨야 2관 문이 열린다(작가님 A, 아래 문 잠금)
+  //   자리: 2관(시크릿관) 문 왼쪽, 입구 쪽 벽(작가님 2026-11-27 '2관 입구 쪽으로'). 문 잠금은 2026-12-01에 뺐다
   { const cx = V1_OUT[0] - .35 - .55 - .3, zb = V1.z1 - .2, DW = 1.1, DD = .5, DHt = .78, z0 = zb - DD;
     const wood = std({ color: 0xb08a62, roughness: .55 });
     boxMM(cx - DW / 2, cx + DW / 2, DHt - .04, DHt, z0, zb, wood);
@@ -1741,11 +1741,11 @@ interior('law', [[V1.x0, V1.x1, V1.z0, V1.z1], [V1_IN[0], V1_IN[1], V1.z1 - .2, 
     // 시크릿관 안내 · '방명록': 판 대신 벽에 바로 쓴 레터링(작가님 2026-11-27 '시트지 말고 레터링처럼 고급스럽게'). 문장은 작가님 문장 그대로
     //   먹빛 글씨(작가님 2026-11-27 A, 놋쇠빛 샘플은 지움)
     const INK_H = '#2a2622', INK_S = '#6b635a';
-    const H1 = ['이 곳은 컬렉팅된 작품이 모여있는', '시크릿관입니다.'], H2L = ['익명 방명록을 작성해주시면, 컬렉팅된 신해달 작가의 작품을', '볼 수 있는 시크릿관에 입장하실 수 있습니다.'];
+    //   방명록을 남겨야 들어간다는 아랫줄은 문 잠금과 함께 뺐다(작가님 2026-12-01). 윗줄은 그대로
+    const H1 = ['이 곳은 컬렉팅된 작품이 모여있는', '시크릿관입니다.'];
     const NW = 1.7, NHt = .62, note = letters(NW, NHt, (g, W, H) => { const u = H / NHt; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       font(g, .082 * u, 400, FONT_K, INK_H); H1.forEach((t, k) => g.fillText(t, W / 2, (.1 + k * .125) * u));
-      g.fillStyle = INK_H; g.fillRect(W / 2 - .09 * u, .3 * u, .18 * u, Math.max(1, .0025 * u));
-      font(g, .036 * u, 400, FONT_B, INK_S); H2L.forEach((t, k) => g.fillText(t, W / 2, (.4 + k * .062) * u)); }, 700);
+      g.fillStyle = INK_H; g.fillRect(W / 2 - .09 * u, .3 * u, .18 * u, Math.max(1, .0025 * u)); }, 700);
     place(note, cx, 1.9, zb - .006, 0, -1);
     const sign = letters(.8, .14, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; font(g, H * .5, 400, FONT_K, INK_H); g.fillText('익명 방명록', W / 2, H * .55); });
     place(sign, cx, 1.16, zb - .006, 0, -1);
@@ -6505,7 +6505,7 @@ function award(k) {
    아이디는 서버가 주는 랜덤 아이디(작품 제목 낱말 + 숫자 네 자리, 겹치지 않음, 고칠 수 없음).
    개인정보를 받지 않는다: 서버에는 아이디 · 글 · 시각만. 남긴 글은 작가(관리 화면)와 나(이 브라우저에 남긴 사본)만 본다.
    남기기는 온라인 전시 기간(2026-11-30 ~ 12-06, 한국 시간)에만. 그 전에는 숨은 시험 주소(?gb=열쇠)로만
-   2관 문 잠금(작가님 2026-11-27 A): 남길 수 있는 동안에는 글을 남겨야 2관 문이 열린다(이 브라우저). 서버가 안 되면 그냥 열어 둔다 */
+   2관 문 잠금(작가님 2026-11-27 A)은 2026-12-01에 뺐다: 방명록을 안 남겨도 시크릿관에 들어간다 */
 const GB_API = globalThis.__GB_ENDPOINT || 'https://shinhaedalapi.mycafe24.com/guestbook/gb.php';
 const GB_OPEN = '2026-11-30', GB_CLOSE = '2026-12-06', GB_MAX = 500;
 const GB_BETA = (new URLSearchParams(location.search).get('gb') || '').slice(0, 80);
@@ -6521,7 +6521,7 @@ gbEl.innerHTML = `<div class="modal-in">
   </div>
   <div class="gb-write" id="gbWrite">
     <h2>익명 방명록</h2>
-    <p class="gb-lead" id="gbLead" hidden>흔적이 남지 않는 익명 방명록입니다. 남겨 주신 글은 작가에게 힘과 응원이 됩니다.<br>작성해주시면, 컬렉팅된 신해달 작가의 작품을 볼 수 있는 시크릿관에 입장하실 수 있습니다.</p>
+    <p class="gb-lead" id="gbLead" hidden>흔적이 남지 않는 익명 방명록입니다. 남겨 주신 글은 작가에게 힘과 응원이 됩니다.</p>
     <div class="gb-idbox" id="gbIdBox"><label class="gb-lab" for="gbId">아이디</label><input class="gb-id" id="gbId" type="text" readonly tabindex="-1" value=""></div>
     <textarea id="gbText" maxlength="${GB_MAX}" rows="6" aria-label="방명록 글"></textarea>
     <p class="gb-foot"><span>남긴 글은 작가와 나만 볼 수 있어요.</span><span id="gbCount">0/${GB_MAX}</span></p>
@@ -6588,8 +6588,8 @@ async function gbOpenWrite(from) {
 }
 let gbGateAt = 0;
 function gbClose() { gbEl.hidden = true; gbGateAt = performance.now(); }
-// 2관 문 잠금: 남길 수 있는 동안, 이 브라우저에서 아직 안 남겼고 서버가 되는 때만 잠근다
-globalThis.GB_GATE_LOCKED = () => gbCanWrite() && !gbFail && !store.get('gb-pass', false) && !gbMineList().length;
+// 2관 문 잠금은 뺐다(작가님 2026-12-01 '시크릿관은 그냥 들어가게'). 늘 열려 있다
+globalThis.GB_GATE_LOCKED = () => false;
 globalThis.GB_GATE = () => { if (!gbEl.hidden || performance.now() - gbGateAt < 2500) return; gbGateAt = performance.now(); gbOpenWrite('gate'); };
 globalThis.GB_OPEN_DESK = () => gbOpenWrite('desk');
 // 1관 조개 도장을 받으면 묻는 창(작가님 2026-11-27). '다시 보지 않기'를 누르면 이 브라우저에서는 다시 묻지 않는다
@@ -6614,7 +6614,7 @@ gb$('gbSend').addEventListener('click', async () => {
     if (!j.ok && j.code === 'key') { store.set('gb-id', null); gbMe = null; await gbEnsureId(); gbShowId(); if (gbMe) j = await gbCall({ a: 'post', id: gbMe.id, key: gbMe.key, body: t }).catch(() => ({ ok: false, code: 'net' })); }
     if (!j.ok) { if (j.code !== 'long' && j.code !== 'empty') gbFail = true; gbMsg(GB_ERR[j.code] ?? '지금은 남길 수 없어요. 조금 뒤에 다시 해 주세요.'); return; }
     const mine = gbMineList(); mine.push({ t, at: j.at }); store.set('gb-mine', mine.slice(-50)); store.set('gb-pass', true);
-    gb$('gbText').value = ''; gb$('gbCount').textContent = `0/${GB_MAX}`; gbRenderMine(); gbMsg('남겼어요. 고맙습니다. 이제 시크릿관에 들어갈 수 있어요.');
+    gb$('gbText').value = ''; gb$('gbCount').textContent = `0/${GB_MAX}`; gbRenderMine(); gbMsg('남겼어요. 고맙습니다.');
     if (globalThis.shStat) shStat('gb_post', '');
   } finally { gbBusy = false; gb$('gbSend').disabled = false; }
 });
