@@ -7,7 +7,7 @@
  "year": 2026,
  "exhibitions": "2026.11.23 – 11.29  나전칠기로 ART하는 法, 갤러리비브, 서울, 대한민국",
  "title_en": "nn-th Degree Derivative Works b",
- "caption_en": "Article 5 of the Copyright Act independently protects creative derivative works produced by transforming or adapting an original work.\r\n\r\nStarting from this idea, the artist takes the shell — the origin of all mother-of-pearl — as an Original.\r\n\r\nMother-of-pearl pieces, deconstructed and reconstructed, form the shape of a shell once more. It has returned to the Original, yet it is no longer the shell it first was.\r\n\r\nThe Basic form of the nn-th Degree Derivative Works series.",
+ "caption_en": "Article 5 of the Copyright Act independently protects creative derivative works produced by transforming or adapting an original work.\n\nStarting from this idea, the artist takes the shell — the origin of all mother-of-pearl — as an Original.\n\nMother-of-pearl pieces, deconstructed and reconstructed, form the shape of a shell once more. It has returned to the Original, yet it is no longer the shell it first was.\n\nThe Basic form of the nn-th Degree Derivative Works series.",
  "material_en": "Traditional Korean najeonchilgi on a wood core (natural mother-of-pearl, lacquer, etc.)",
  "images": {
   "thumb320": "assets/works/HD-2026-025/thumb320.webp",
@@ -25,6 +25,14 @@
    "caption": "",
    "caption_en": "",
    "alt": ""
+  },
+  {
+   "thumb": "assets/works/HD-2026-025/photo1/thumb.webp",
+   "detail": "assets/works/HD-2026-025/photo1/detail.webp",
+   "large": "assets/works/HD-2026-025/photo1/large.webp",
+   "caption": "공간 연출 — 실제 크기 비율로 합성한 이미지예요",
+   "caption_en": "View in a room — Composite image shown at actual scale",
+   "alt": "nn차적 저작물 b — 공간 연출 합성 이미지"
   }
  ]
 }
