@@ -16,5 +16,23 @@
   "detail": "assets/works/HD-2026-011/detail.webp",
   "large": "assets/works/HD-2026-011/large.webp"
  },
- "audio": null
+ "audio": null,
+ "photos": [
+  {
+   "thumb": "assets/works/HD-2026-011/photo0/thumb.webp",
+   "detail": "assets/works/HD-2026-011/photo0/detail.webp",
+   "large": "assets/works/HD-2026-011/photo0/large.webp",
+   "caption": "공간 연출 — 실제 크기 비율로 합성한 이미지예요",
+   "caption_en": "View in a room — Composite image shown at actual scale",
+   "alt": "N차적 저작물B — 공간 연출 합성 이미지"
+  },
+  {
+   "thumb": "assets/works/HD-2026-011/photo1/thumb.webp",
+   "detail": "assets/works/HD-2026-011/photo1/detail.webp",
+   "large": "assets/works/HD-2026-011/photo1/large.webp",
+   "caption": "공간 연출 — 실제 크기 비율로 합성한 이미지예요",
+   "caption_en": "View in a room — Composite image shown at actual scale",
+   "alt": "N차적 저작물B — 공간 연출 합성 이미지"
+  }
+ ]
 }
