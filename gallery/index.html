@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <meta charset="utf-8">
-<script>/* 온라인 개인전: 2026-11-30 0시(한국 시간)부터, 또는 시험 주소(?gb=)로 오면 새 갤러리(show.html) */(function(){var s=location.search;if(Date.now()>=Date.UTC(2026,10,29,15,0,0)||/[?&]gb=/.test(s))location.replace("show.html"+s+location.hash);})();</script>
+<link rel="preload" as="image" href="img/HD-2026-001.webp" crossorigin="anonymous" fetchpriority="high">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>신해달 갤러리</title>
 <meta name="description" content="신해달 작가의 3D 갤러리. 작품관, IP관, 일월오봉단관, 해달 라운지를 걸어서 둘러봅니다.">
@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="gallery-variant" content="site">
-<meta name="gallery-build" content="38056e73ffb2">
+<meta name="gallery-build" content="ee1fe0abddf5">
 <link rel="stylesheet" href="../assets/fonts.css">
 <style>
 /* 레이아웃: 화면 전체가 3D 전시장, 그 위에 옻칠처럼 검은 패널이 가장자리에만 얹힌다. 한 가지 어두운 화면으로 고정. */
@@ -103,6 +103,8 @@ button { font: inherit; color: inherit; }
   background: rgba(19,16,14,.72); border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px; font-size: 12.5px; color: var(--muted);
   white-space: nowrap; pointer-events: none; transition: opacity .6s; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; }
 .hint.gone { opacity: 0; }
+body:has(.card:not(.closed)) .hint, body:has(#map:not([hidden])) .hint { opacity: 0; }
+@media (max-width: 520px) { .hint { white-space: normal; text-overflow: clip; text-align: center; border-radius: 14px; width: max-content; line-height: 1.45; } }
 .swim-out { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 58px); background: rgba(19,16,14,.78);
   border: 1px solid var(--line); border-radius: 999px; padding: 9px 18px; font: inherit; font-size: 13.5px; color: var(--fg, #f3ece0); cursor: pointer; }
 .swim-out[hidden] { display: none; }
@@ -319,7 +321,7 @@ body:has(.welcome:not(.gone)) .hint, body:has(.welcome:not(.gone)) .loading { op
     </form>
     <div class="flip" id="flip" hidden title="눌러서 뒤집기">
       <div class="flip-in">
-        <div class="face front"><img crossorigin="anonymous" src="img/card-flat.webp" alt="현대사회스포츠센터 멤버십 카드 앞면"></div>
+        <div class="face front"><img crossorigin="anonymous" loading="lazy" src="img/card-flat.webp" alt="현대사회스포츠센터 멤버십 카드 앞면"></div>
         <div class="face backside">
           <p class="q">처음부터 능숙한 존재는 없습니다.<br>누구에게나 서툰 시작이 있고, 시작하기에 늦은 때도 없습니다.<br>누군가의 미숙함을 너그럽게 보길 바라는 마음을 담았습니다.</p>
           <div class="stamps" id="cardStamps"></div>
@@ -411,7 +413,7 @@ const [WORKS_INDEX, EXHIBITIONS, SERIES] = await Promise.all([getJSON('works-ind
 const SITE = 'https://shinhaedal.com';
 const SHOP_URL = 'https://www.idus.com/v2/artist/b987fcad-fa10-4f28-a90d-8553dbaab0ad/product';
 // 한국 날짜. 주소 끝에 ?today=2026-11-25 처럼 붙이면 그날로 보고 현수막·로비 안내를 미리 확인할 수 있다
-const TODAY = (new URLSearchParams('').get('today') || '').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const TODAY = (new URLSearchParams('').get('today') || '').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] || ((d) => /[?&]gb=/.test(location.search) && d < '2026-11-30' ? '2026-11-30' : d)(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10));   // 시험 주소(?gb=)는 30일처럼
 // 갤러리 곳곳의 홍보 포스터(작가님 2026-11-15): 지금 홈페이지 첫 화면(Upcoming · Now on view)에 나오는 전시를 그대로 건다.
 //   판정은 홈페이지 index.html 의 homeCandidates 와 같다 — 전시별 예고 기간(home_lead_days, 없으면 30일), 홈 노출 '숨김'(hide)은 빼고,
 //   차례는 고정(pin) → 개인전 → 단체전류 → 아트페어류 → 진행 중 먼저 → 개막이 이른 것. 홈처럼 앞의 3개까지.
@@ -421,11 +423,17 @@ try { await Promise.race([Promise.all(['700 104px "Noto Sans KR"', '400 44px "No
 const homeTypeRank = t => t === '개인전' ? 0 : ['단체전', '기획전', '특별전'].includes(t) ? 1 : ['아트페어', '팝업'].includes(t) ? 2 : 3;
 const homeLead = e => (e.home_lead_days === null || e.home_lead_days === undefined || e.home_lead_days === '') ? HOME_UPCOMING_DAYS : Number(e.home_lead_days);
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-const PROMOS = EXHIBITIONS.filter(e => e.start_date && e.end_date && e.home_mode !== 'hide' && TODAY <= e.end_date && TODAY >= addDays(e.start_date, -homeLead(e)))
-  .sort((a, b) => (a.home_mode === 'pin' ? 0 : 1) - (b.home_mode === 'pin' ? 0 : 1) || homeTypeRank(a.type) - homeTypeRank(b.type)
+const ONLINE_SHOW = { id: 'EX-2026-20', start: '2026-11-30', end: '2026-12-06' };   // 신해달 온라인 개인전(갤러리 1관 · 2관). 이 기간이 지나면 저절로 빠진다
+const onlineOn = e => e.id === ONLINE_SHOW.id && TODAY <= ONLINE_SHOW.end;
+const PROMOS = EXHIBITIONS.filter(e => e.start_date && e.end_date && e.home_mode !== 'hide' && (TODAY <= e.end_date || onlineOn(e)) && TODAY >= addDays(e.start_date, -homeLead(e)))
+  .sort((a, b) => (onlineOn(a) ? 0 : 1) - (onlineOn(b) ? 0 : 1) || (a.home_mode === 'pin' ? 0 : 1) - (b.home_mode === 'pin' ? 0 : 1) || homeTypeRank(a.type) - homeTypeRank(b.type)
     || (TODAY >= a.start_date ? 0 : 1) - (TODAY >= b.start_date ? 0 : 1) || String(a.start_date).localeCompare(String(b.start_date)) || String(a.id).localeCompare(String(b.id)))
   .slice(0, HOME_CARDS_MAX);   // 포스터가 없는 전시는 아래 exCard 글씨 카드를 포스터 대신 건다(작가님 2026-11-15)
-const promoFor = (slot = 0) => PROMOS.length ? PROMOS[slot % Math.min(3, PROMOS.length)] : null;
+const SUN_POSTER = 'posters/online-2026.webp';   // 선글라스 포스터(작가님 2026-11-30 A: 현수막 오른쪽 · 로비 · 전실은 이 그림 그대로)
+const ONLINE_POSTER = ((r) => r && r.poster_url ? SITE + '/' + r.poster_url : 'posters/online-2026.webp')(EXHIBITIONS.find(e => e.id === ONLINE_SHOW.id)), ONLINE_DATES = '2026.11.30 – 12.06';   // 온라인 개인전 포스터(작가님이 준 그림 그대로)
+const onlinePosterOn = () => TODAY >= '2026-11-30' && TODAY <= '2026-12-06';
+const olEx = e => e && e.id === ONLINE_SHOW.id && onlinePosterOn() ? { ...e, type: '온라인 개인전', venue: 'shinhaedal.com', start_date: ONLINE_SHOW.start, end_date: ONLINE_SHOW.end, online: true } : e;
+const promoFor = (slot = 0) => PROMOS.length ? olEx(PROMOS[slot % Math.min(3, PROMOS.length)]) : null;
 const LOCAL_POSTERS = new Set(['EX-2026-01']);   // 갤러리 폴더(posters/)에 옮겨 둔 포스터. 없는 것은 홈페이지 주소로 불러온다(아티팩트에서는 안 보임 → 새 전시를 걸면 여기 복사해 넣는다)
 // 포스터가 없는 전시는 홈페이지 전시 카드처럼 글씨로 만든 세로 카드(5:7)를 포스터 자리에 건다(작가님 2026-11-15). 그림 주소(data:)로 돌려주어 포스터를 쓰는 곳 어디서나 그대로 쓴다
 const EX_CARD = new Map();
@@ -444,15 +452,17 @@ function exCard(e) {
   g.fillStyle = 'rgba(239,233,223,.5)'; g.font = `700 30px ${FONT_M}`; g.fillText('SHIN HAEDAL', P, H - 120);
   const url = c.toDataURL('image/png'); EX_CARD.set(e.id, url); return url;
 }
-const posterSrc = e => !e.poster_url ? exCard(e) : LOCAL_POSTERS.has(e.id) ? `posters/${e.id}.webp` : `${SITE}/${e.poster_url}`;
+const posterSrc = e => e.online ? ONLINE_POSTER : !e.poster_url ? exCard(e) : LOCAL_POSTERS.has(e.id) ? `posters/${e.id}.webp` : `${SITE}/${e.poster_url}`;
 const SCALE = 1.5;            // 작품은 실제 크기의 1.5배(작가님 2026-11-26: 1배는 작고 2.5배는 커서 1.5배, 작품관을 서쪽으로 넓힘)
-const LOCAL_IMG = new Set(['HD-2025-001', 'HD-2025-002', 'HD-2025-004', 'HD-2026-001', 'HD-2026-002', 'HD-2026-003', 'HD-2026-004', 'HD-2026-005', 'HD-2026-006', 'HD-2026-007', 'HD-2026-008', 'HD-2026-009', 'HD-2026-010', 'HD-2026-011', 'HD-2026-012']);
+const LOCAL_IMG = new Set(['HD-2025-001', 'HD-2025-002', 'HD-2025-004', 'HD-2026-001', 'HD-2026-002', 'HD-2026-003', 'HD-2026-004', 'HD-2026-005', 'HD-2026-006', 'HD-2026-007', 'HD-2026-008', 'HD-2026-009', 'HD-2026-010', 'HD-2026-011', 'HDT-2026-001']);
 const workImg = w => LOCAL_IMG.has(w.id) ? `img/${w.id}.webp` : `${SITE}/${w.thumb}`;
-const TOY_ID = 'HD-2026-012';
+const TOY_ID = 'HDT-2026-001';
+// 아트토이는 한 점씩 HDT- 번호(작가님 2026-12-01). 벽에 걸지 않는다. 홈페이지 자료가 아직 예전 번호(HD-2026-012)면 그것도 토이로 본다
+const isToy = w => /^HDT-/.test(w.id) || (w.id === 'HD-2026-012' && /얼빵해달/.test(w.title || ''));
 // 첫 방(법과 권리) 작품 먼저 불러오기(작품관 점검): 다른 그림을 부르기 전에 첫 방 작품을 높은 우선순위로 먼저 받아 둔다(첫 작품이 맨 앞)
 //   뒤에서 같은 주소를 TextureLoader로 부르면 받아 둔 그림을 다시 쓴다(crossOrigin을 같게)
-for (const w of WORKS_INDEX.filter(w => w.id !== TOY_ID && !['pov', 'territory', 'n-th-derivative'].includes(w.series_key)).sort((a, b) => (b.id === 'HD-2026-001') - (a.id === 'HD-2026-001'))) { const im = new Image(); im.crossOrigin = 'anonymous'; im.fetchPriority = 'high'; im.src = workImg(w); }
-const DETAIL = {"HD-2025-001": {"en": "Accumulation of Rights: From 2D to 3D", "medium": "천연자개, 옻칠, 삼베 등 · 15 × 15 cm · 2025", "body": ["자개와 레진의 반복적 적층(Layering)으로 구현한 견고한 그리드는 사회의 규율이자 작가가 추구하는 질서를 상징한다. 평면의 권리가 입체적 실체로 축적되는 과정을 구조적으로 드러낸 작품이다."], "ex": ["2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2025-002": {"en": "HI! Bye! First Sale Doctrine", "medium": "천연자개, 옻칠, 크롬 등 · 27.3 × 27.3 cm · 2025", "body": ["뒤집은 캔버스와 관람자를 투영하는 크롬 소재는, 작가의 권리가 소진(Bye)되고 소유자의 권리가 시작(Hi)되는 법적 전복의 순간을 포착한다. 질서 정연한 그리드 위 펑키한 오브제는 작가의 통제에서 벗어나 오롯이 소유자의 것이 된 작품의 해방을 선언한다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.04.16 – 2026.05.15 갤러리비브 단체전, 하나증권WM센터, 서울, 대한민국", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국", "2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2025-004": {"en": "nn-th Degree Derivative Works a", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 15 × 15 cm · 2025", "body": ["자개의 근원인 '조개'를 원형(Original)으로 삼아, 해체와 재구축을 통해 본질로 환원한 시리즈다. 2차적 저작물로서 끊임없이 확장되는 예술의 생명력과 창작의 순환을 담았다."], "ex": ["2026.04.29 – 2026.05.03 요코하마 국제아트페스티벌, 요코하마 시민갤러리, 요코하마, 일본", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국", "2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2026-001": {"en": "Spaced-out Sea Otter: Invoked as a Neighboring Rights Holder in An Other World", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 45 × 45 cm · 2026", "body": ["웹소설적 상상력을 통해 이 세계로 소환된 얼빵해달은, 작가를 대리하는 '저작인접권자'라는 독창적 법적 지위를 획득했다. 멀티버스 세계관 속에서 실연자로서의 주체성을 확보한 작가의 페르소나(Persona)를 위트 있게 조명했다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "[예정] 2026.12.18 – 2026.12.20 2026 서울아트살롱, 그랜드 하얏트 서울, 서울, 대한민국", "[예정] 2026.12.23 – 2026.12.27 2026 서울아트쇼, 코엑스, 서울, 대한민국", "[예정] 2027.05.06 – 2027.05.09 2027 뱅크아트페어, SETEC, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국", "2026.04.10 – 2026.04.12 아트쇼핑, 루브르 카루젤, 파리, 프랑스", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국", "2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2026-002": {"en": "N-th Degree Derivative Works A", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 27.3 × 27.3 cm · 2026", "body": ["자개의 근원인 '조개'를 원형(Original)으로 삼아 해체와 재구축을 거침으로써, 2차적 저작물로서 확장되는 창작의 순환을 담아낸다."], "ex": ["2026.04.08 – 2026.04.13 눈부신 4월, 처마끝에서 피어나다, 리수갤러리, 서울, 대한민국", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국", "2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2026-003": {"en": "POV : Working...", "medium": "목심나전칠기(천연자개, 옻칠), 지태칠기(한지, 옻칠) · 53 × 53 cm · 2026", "body": ["얼빵해달의 직업은 조개배달부다. 매일 조개를 한 아름 안고 신해달 작가의 작업실 문을 두드린다. 작가는 그 조개로 나전칠기 작품을 만든다. 얼빵해달은 그 대가로 돈을 받는다. 영리성, 계속성, 반복성, 법이 하나의 행위를 '업(業)'으로 인정하기 위해 요구하는 세 가지 조건을, 이 작은 해달은 매일 묵묵히 충족해가고 있다. 화면을 가득 메운 자개 조개들은 하루도 빠짐없이 이어진 발걸음의 흔적이고, 그 한복판에 홀로 빛나는 금화 한 닢은 성실한 노동이 마침내 법적 언어로 번역되는 순간이다."], "ex": ["2026.04.08 – 2026.04.13 눈부신 4월, 처마끝에서 피어나다, 리수갤러리, 서울, 대한민국", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국"]}, "HD-2026-004": {"en": "Outer Space Treaty", "medium": "목심나전칠기(천연자개, 옻칠), 유리, 한지 등 · 37.9 × 37.9 cm · 2026", "body": ["팔각 창살 너머는 우주다. 자개로 빚은 해(Sun)와 달(Moon)이 유리 헬멧을 쓴 우주인처럼 그 광활한 공간을 유영한다. 해와 달, 두 천체의 이름을 나란히 부르면 하나의 생명 '해달'이 된다. 창살 안쪽, 자개 바다 위에서 얼빵해달은 배영 중이다. 눈을 감고, 공상 중이다. 1967년 우주조약은 선언한다. 우주는 어떤 국가도 점유하거나 소유할 수 없는 인류 공동의 공간이라고. 지구의 관할권이 닿지 않는 그곳에서, 해달은 아무런 주권에도 귀속되지 않은 채 그저 자유롭게 떠다닌다. 공상은 그 어떤 법도 규율할 수 없는 마지막 치외법권이다. 해(Sun)와 달(Moon)을 나란히 읽으면 '해달'이 된다."], "ex": ["2026.04.10 – 2026.04.12 아트쇼핑, 루브르 카루젤, 파리, 프랑스", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국"]}, "HD-2026-005": {"en": "Article 10 of the Constitution: The Right to Pursue Happiness*", "medium": "목심나전칠기(천연자개, 옻칠, 변칠기법) · 31.8 × 31.8 cm · 2026", "body": ["여러 겹의 옻칠을 쌓고 긁어내는 변칠 기법으로 완성한 군청 체크는, 작가에게 가장 큰 안도감과 기쁨을 주는 지극히 사적인 취향이자 우리를 둘러싼 사회의 규범과 제도를 닮은 구조다. 그 광활한 체크 한 귀퉁이에, 자개로 빚은 얼빵해달이 조용히 잠들어 있다. 측면까지 이어진 자개 별들은 그 작은 존재가 머무는 세계가 캔버스 너머까지 뻗어 있음을 말한다. 법학 논문 대신 옻칠로 쓴 이 작품은, 헌법 제10조의 가장 개인적인 해석이다.", "*헌법 제10조 행복추구권은 타인의 권리를 침해하지 않는 범위 내에서 자신의 개성을 자유롭게 발현하고 스스로 삶의 방식을 결정할 수 있는 권리를 의미합니다."], "ex": ["2026.04.29 – 2026.05.03 요코하마 국제아트페스티벌, 요코하마 시민갤러리, 요코하마, 일본", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국"]}, "HD-2026-006": {"en": "POV : Commute", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 20 × 20 cm · 2026", "body": ["조개배달부 얼빵해달의 하루가 밝았다. 아이스아메리카노를 사느라 늦겠다. 서둘러 출근한다. 근로기준법이 정한 오늘의 노동, 취업규칙이 정한 시업시각(START)이 지금 막 카운트되었다."], "ex": ["2026.06.17 – 2026.06.22 인사아트위크 2026, 리수갤러리, 서울, 대한민국", "2026.05.13 – 2026.05.18 재료의 언어, 마루아트센터, 서울, 대한민국"]}, "HD-2026-007": {"en": "POV : Off Work", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 20 × 20 cm · 2026", "body": ["조개배달부 얼빵해달의 하루가 저물고 있다. 즐거운 퇴근길, SNS에 재밌는 게 올라와 있다. 얼른 집에 가서 각 잡고 봐야지. 근로기준법이 정한 오늘의 노동, 취업규칙이 정한 종업시각(FINISH)이 지금 막 카운트되었다."], "ex": ["2026.06.17 – 2026.06.22 인사아트위크 2026, 리수갤러리, 서울, 대한민국", "2026.05.13 – 2026.05.18 재료의 언어, 마루아트센터, 서울, 대한민국"]}, "HD-2026-008": {"en": "The Bluebook", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · A1 (59.4 × 84.1) cm · 2026", "body": ["블루북은 미국 로스쿨생의 악몽이자 필수도서다. 법률 문헌의 인용 형식을 규정하는 규칙집으로, 쉼표 하나와 마침표 하나까지도 엄격하게 요구한다. 작가는 블루북의 규칙을 차용해 얼빵해달을 인용하며 작품을 쓴다. 화면의 각주는 작가 자신에게서 발췌한 문장들이다. 가장 사적인 이야기가 가장 엄격한 형식으로 인용된다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국"]}, "HD-2026-009": {"en": "High Seas", "medium": "목심지태나전칠기(천연자개, 옻칠, 한지 등) · 38 × 38 cm · 2026", "body": ["유엔해양법협약(UNCLOS) 제89조, 공해(公海)는 어떤 국가도 주권을 주장할 수 없는 만인의 바다다.", "창살 바깥은 영해(領海), 나라가 주인인 바다. 창살 안쪽은 공해(公海), 누구도 주인이 될 수 없는 바다다.", "그 안에서 얼빵해달은 자유롭게 떠다니고, 우리는 창살 이편에서 그 자유를 바라본다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "[예정] 2026.11.25 – 2026.11.30 제주 바람전, 서귀포예술의전당, 제주도, 대한민국", "2026.11.02 – 2026.11.16 숨을 고르는 순간, 갤러리 비브, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.07.16 – 2026.07.23 여름, 빛을 켜다 단체전, W갤러리, 분당, 대한민국", "2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국"]}, "HD-2026-010": {"en": "POV : Paid Holiday", "medium": "목심지태나전칠기(천연자개, 옻칠, 한지 등) · 27 × 27 cm · 2026", "body": ["달력 속 파란 날, 토요일이다. 얼빵해달은 그럴싸한 계획이 있었지만 그냥 누워서 폰만 하며 보냈다. 근로기준법 제55조에서는 근로자에게 1주에 평균 1회 이상의 유급휴일을 보장한다."], "ex": ["2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국"]}, "HD-2026-011": {"en": "N-th Degree Derivative Works B", "medium": "천연자개, 옻칠, 삼베 등 · 27.3 × 27.3 cm · 2026", "body": ["자개의 근원인 '조개'를 원형(Original)으로 삼아 해체와 재구축을 거침으로써, 2차적 저작물로서 확장되는 창작의 순환을 담아낸다. 창살은 레트로 게임의 타일로, 자개는 픽셀로 치환했다. 이번 작업은 〈N차적 저작물〉 시리즈에 속한다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.07.16 – 2026.07.23 여름, 빛을 켜다 단체전, W갤러리, 분당, 대한민국"]}, "HD-2026-012": {"en": "Shell Delivery Spaced-out Sea Otter 2026 Limited Edition", "medium": "굴패각 친환경 수지, 옻칠, 천연자개 · 10 × 9 × 6 cm · 2026", "body": ["멍해 보이지만, 사실은 머릿속이 늘 딴 세상에 가 있다. 생각이 없는 게 아니라, 생각이 너무 많아서 겉으로는 멍하게 보일 뿐이다.", "다른 해달들이 수영을 배울 때도 공상에 빠져 있다가 그만 배우지 못했다. 그래서 매일 두 발로 걸어 조개를 배달한다. 이대로는 안 되겠다 싶어, 얼빵해달은 스포츠센터 아침수영반에 등록했다.", "얼빵해달이 배달하는 조개는 누군가에게는 마음이 되고, 누군가에게는 위로가 된다. 그리고 그 조개를 받는 이들 중 한 명인 작가 신해달에게는 나전칠기 작품의 재료가 된다."], "ex": ["2026.08.06 – 2026.08.18 LOOPOP 2026, 더현대서울, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국"]}};
+for (const w of WORKS_INDEX.filter(w => !isToy(w) && !['pov', 'territory', 'n-th-derivative'].includes(w.series_key)).sort((a, b) => (b.id === 'HD-2026-001') - (a.id === 'HD-2026-001'))) { const im = new Image(); im.crossOrigin = 'anonymous'; im.fetchPriority = 'high'; im.src = workImg(w); }
+const DETAIL = {"HD-2025-001": {"en": "Accumulation of Rights: From 2D to 3D", "medium": "천연자개, 옻칠, 삼베 등 · 15 × 15 cm · 2025", "body": ["자개와 레진의 반복적 적층(Layering)으로 구현한 견고한 그리드는 사회의 규율이자 작가가 추구하는 질서를 상징한다. 평면의 권리가 입체적 실체로 축적되는 과정을 구조적으로 드러낸 작품이다."], "ex": ["2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2025-002": {"en": "HI! Bye! First Sale Doctrine", "medium": "천연자개, 옻칠, 크롬 등 · 27.3 × 27.3 cm · 2025", "body": ["뒤집은 캔버스와 관람자를 투영하는 크롬 소재는, 작가의 권리가 소진(Bye)되고 소유자의 권리가 시작(Hi)되는 법적 전복의 순간을 포착한다. 질서 정연한 그리드 위 펑키한 오브제는 작가의 통제에서 벗어나 오롯이 소유자의 것이 된 작품의 해방을 선언한다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.04.16 – 2026.05.15 갤러리비브 단체전, 하나증권WM센터, 서울, 대한민국", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국", "2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2025-004": {"en": "nn-th Degree Derivative Works a", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 15 × 15 cm · 2025", "body": ["자개의 근원인 '조개'를 원형(Original)으로 삼아, 해체와 재구축을 통해 본질로 환원한 시리즈다. 2차적 저작물로서 끊임없이 확장되는 예술의 생명력과 창작의 순환을 담았다."], "ex": ["2026.04.29 – 2026.05.03 요코하마 국제아트페스티벌, 요코하마 시민갤러리, 요코하마, 일본", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국", "2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2026-001": {"en": "Spaced-out Sea Otter: Invoked as a Neighboring Rights Holder in An Other World", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 45 × 45 cm · 2026", "body": ["웹소설적 상상력을 통해 이 세계로 소환된 얼빵해달은, 작가를 대리하는 '저작인접권자'라는 독창적 법적 지위를 획득했다. 멀티버스 세계관 속에서 실연자로서의 주체성을 확보한 작가의 페르소나(Persona)를 위트 있게 조명했다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "[예정] 2026.12.18 – 2026.12.20 2026 서울아트살롱, 그랜드 하얏트 서울, 서울, 대한민국", "[예정] 2026.12.23 – 2026.12.27 2026 서울아트쇼, 코엑스, 서울, 대한민국", "[예정] 2027.05.06 – 2027.05.09 2027 뱅크아트페어, SETEC, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국", "2026.04.10 – 2026.04.12 아트쇼핑, 루브르 카루젤, 파리, 프랑스", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국", "2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2026-002": {"en": "N-th Degree Derivative Works A", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 27.3 × 27.3 cm · 2026", "body": ["자개의 근원인 '조개'를 원형(Original)으로 삼아 해체와 재구축을 거침으로써, 2차적 저작물로서 확장되는 창작의 순환을 담아낸다."], "ex": ["2026.04.08 – 2026.04.13 눈부신 4월, 처마끝에서 피어나다, 리수갤러리, 서울, 대한민국", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국", "2026.02.05 – 2026.02.09 9인9색전, 갤러리가우디움, 서울, 대한민국", "2025.12.24 – 2025.12.28 서울아트쇼 2025, 코엑스, 서울, 대한민국"]}, "HD-2026-003": {"en": "POV : Working...", "medium": "목심나전칠기(천연자개, 옻칠), 지태칠기(한지, 옻칠) · 53 × 53 cm · 2026", "body": ["얼빵해달의 직업은 조개배달부다. 매일 조개를 한 아름 안고 신해달 작가의 작업실 문을 두드린다. 작가는 그 조개로 나전칠기 작품을 만든다. 얼빵해달은 그 대가로 돈을 받는다. 영리성, 계속성, 반복성, 법이 하나의 행위를 '업(業)'으로 인정하기 위해 요구하는 세 가지 조건을, 이 작은 해달은 매일 묵묵히 충족해가고 있다. 화면을 가득 메운 자개 조개들은 하루도 빠짐없이 이어진 발걸음의 흔적이고, 그 한복판에 홀로 빛나는 금화 한 닢은 성실한 노동이 마침내 법적 언어로 번역되는 순간이다."], "ex": ["2026.04.08 – 2026.04.13 눈부신 4월, 처마끝에서 피어나다, 리수갤러리, 서울, 대한민국", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국"]}, "HD-2026-004": {"en": "Outer Space Treaty", "medium": "목심나전칠기(천연자개, 옻칠), 유리, 한지 등 · 37.9 × 37.9 cm · 2026", "body": ["팔각 창살 너머는 우주다. 자개로 빚은 해(Sun)와 달(Moon)이 유리 헬멧을 쓴 우주인처럼 그 광활한 공간을 유영한다. 해와 달, 두 천체의 이름을 나란히 부르면 하나의 생명 '해달'이 된다. 창살 안쪽, 자개 바다 위에서 얼빵해달은 배영 중이다. 눈을 감고, 공상 중이다. 1967년 우주조약은 선언한다. 우주는 어떤 국가도 점유하거나 소유할 수 없는 인류 공동의 공간이라고. 지구의 관할권이 닿지 않는 그곳에서, 해달은 아무런 주권에도 귀속되지 않은 채 그저 자유롭게 떠다닌다. 공상은 그 어떤 법도 규율할 수 없는 마지막 치외법권이다. 해(Sun)와 달(Moon)을 나란히 읽으면 '해달'이 된다."], "ex": ["2026.04.10 – 2026.04.12 아트쇼핑, 루브르 카루젤, 파리, 프랑스", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국"]}, "HD-2026-005": {"en": "Article 10 of the Constitution: The Right to Pursue Happiness*", "medium": "목심나전칠기(천연자개, 옻칠, 변칠기법) · 31.8 × 31.8 cm · 2026", "body": ["여러 겹의 옻칠을 쌓고 긁어내는 변칠 기법으로 완성한 군청 체크는, 작가에게 가장 큰 안도감과 기쁨을 주는 지극히 사적인 취향이자 우리를 둘러싼 사회의 규범과 제도를 닮은 구조다. 그 광활한 체크 한 귀퉁이에, 자개로 빚은 얼빵해달이 조용히 잠들어 있다. 측면까지 이어진 자개 별들은 그 작은 존재가 머무는 세계가 캔버스 너머까지 뻗어 있음을 말한다. 법학 논문 대신 옻칠로 쓴 이 작품은, 헌법 제10조의 가장 개인적인 해석이다.", "*헌법 제10조 행복추구권은 타인의 권리를 침해하지 않는 범위 내에서 자신의 개성을 자유롭게 발현하고 스스로 삶의 방식을 결정할 수 있는 권리를 의미합니다."], "ex": ["2026.04.29 – 2026.05.03 요코하마 국제아트페스티벌, 요코하마 시민갤러리, 요코하마, 일본", "2026.03.20 – 2026.03.22 언노운바이브 더블룸, 신라호텔, 서울, 대한민국"]}, "HD-2026-006": {"en": "POV : Commute", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 20 × 20 cm · 2026", "body": ["조개배달부 얼빵해달의 하루가 밝았다. 아이스아메리카노를 사느라 늦겠다. 서둘러 출근한다. 근로기준법이 정한 오늘의 노동, 취업규칙이 정한 시업시각(START)이 지금 막 카운트되었다."], "ex": ["2026.06.17 – 2026.06.22 인사아트위크 2026, 리수갤러리, 서울, 대한민국", "2026.05.13 – 2026.05.18 재료의 언어, 마루아트센터, 서울, 대한민국"]}, "HD-2026-007": {"en": "POV : Off Work", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · 20 × 20 cm · 2026", "body": ["조개배달부 얼빵해달의 하루가 저물고 있다. 즐거운 퇴근길, SNS에 재밌는 게 올라와 있다. 얼른 집에 가서 각 잡고 봐야지. 근로기준법이 정한 오늘의 노동, 취업규칙이 정한 종업시각(FINISH)이 지금 막 카운트되었다."], "ex": ["2026.06.17 – 2026.06.22 인사아트위크 2026, 리수갤러리, 서울, 대한민국", "2026.05.13 – 2026.05.18 재료의 언어, 마루아트센터, 서울, 대한민국"]}, "HD-2026-008": {"en": "The Bluebook", "medium": "목심저피나전칠기(천연자개, 옻칠, 삼베 등) · A1 (59.4 × 84.1) cm · 2026", "body": ["블루북은 미국 로스쿨생의 악몽이자 필수도서다. 법률 문헌의 인용 형식을 규정하는 규칙집으로, 쉼표 하나와 마침표 하나까지도 엄격하게 요구한다. 작가는 블루북의 규칙을 차용해 얼빵해달을 인용하며 작품을 쓴다. 화면의 각주는 작가 자신에게서 발췌한 문장들이다. 가장 사적인 이야기가 가장 엄격한 형식으로 인용된다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국"]}, "HD-2026-009": {"en": "High Seas", "medium": "목심지태나전칠기(천연자개, 옻칠, 한지 등) · 38 × 38 cm · 2026", "body": ["유엔해양법협약(UNCLOS) 제89조, 공해(公海)는 어떤 국가도 주권을 주장할 수 없는 만인의 바다다.", "창살 바깥은 영해(領海), 나라가 주인인 바다. 창살 안쪽은 공해(公海), 누구도 주인이 될 수 없는 바다다.", "그 안에서 얼빵해달은 자유롭게 떠다니고, 우리는 창살 이편에서 그 자유를 바라본다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "[예정] 2026.11.25 – 2026.11.30 제주 바람전, 서귀포예술의전당, 제주도, 대한민국", "2026.11.02 – 2026.11.16 숨을 고르는 순간, 갤러리 비브, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.07.16 – 2026.07.23 여름, 빛을 켜다 단체전, W갤러리, 분당, 대한민국", "2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국"]}, "HD-2026-010": {"en": "POV : Paid Holiday", "medium": "목심지태나전칠기(천연자개, 옻칠, 한지 등) · 27 × 27 cm · 2026", "body": ["달력 속 파란 날, 토요일이다. 얼빵해달은 그럴싸한 계획이 있었지만 그냥 누워서 폰만 하며 보냈다. 근로기준법 제55조에서는 근로자에게 1주에 평균 1회 이상의 유급휴일을 보장한다."], "ex": ["2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국"]}, "HD-2026-011": {"en": "N-th Degree Derivative Works B", "medium": "천연자개, 옻칠, 삼베 등 · 27.3 × 27.3 cm · 2026", "body": ["자개의 근원인 '조개'를 원형(Original)으로 삼아 해체와 재구축을 거침으로써, 2차적 저작물로서 확장되는 창작의 순환을 담아낸다. 창살은 레트로 게임의 타일로, 자개는 픽셀로 치환했다. 이번 작업은 〈N차적 저작물〉 시리즈에 속한다."], "ex": ["[예정] 2026.11.23 – 2026.11.29 나전칠기로 ART하는 法, 갤러리 비브, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.07.16 – 2026.07.23 여름, 빛을 켜다 단체전, W갤러리, 분당, 대한민국"]}, "HDT-2026-001": {"en": "Shell Delivery Spaced-out Sea Otter 2026 Limited Edition", "medium": "굴패각 친환경 수지, 옻칠, 천연자개 · 10 × 9 × 6 cm · 2026", "body": ["멍해 보이지만, 사실은 머릿속이 늘 딴 세상에 가 있다. 생각이 없는 게 아니라, 생각이 너무 많아서 겉으로는 멍하게 보일 뿐이다.", "다른 해달들이 수영을 배울 때도 공상에 빠져 있다가 그만 배우지 못했다. 그래서 매일 두 발로 걸어 조개를 배달한다. 이대로는 안 되겠다 싶어, 얼빵해달은 스포츠센터 아침수영반에 등록했다.", "얼빵해달이 배달하는 조개는 누군가에게는 마음이 되고, 누군가에게는 위로가 된다. 그리고 그 조개를 받는 이들 중 한 명인 작가 신해달에게는 나전칠기 작품의 재료가 된다."], "ex": ["2026.08.06 – 2026.08.18 LOOPOP 2026, 더현대서울, 서울, 대한민국", "2026.07.30 – 2026.08.02 어반브레이크 & 토이콘서울 단독 부스, 코엑스, 서울, 대한민국", "2026.06.26 – 2026.06.29 CODE NAME: BLUE, 레온갤러리, 서울, 대한민국"]}};
 const ABOUT = {
   head: '독해하고, 해석하고, 번역하는 것.',
   lead: '저는 법을 읽고 의미를 찾아, 그것을 나전칠기의 언어로 옮깁니다.',
@@ -501,6 +511,12 @@ renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
+const TEX_CAP = coarse ? 768 : 0;   // 폰·태블릿(손가락 화면)만 그림을 768 이하로 줄여 올린다(작가님 2026-11-27 B)
+if (TEX_CAP && renderer.capabilities.maxTextureSize > TEX_CAP) { renderer.capabilities.maxTextureSize = TEX_CAP; const w0 = console.warn.bind(console); console.warn = (...a) => { if (typeof a[0] === 'string' && a[0].includes('Texture has been resized')) return; w0(...a); }; }
+{ let lostAt = 0; const again = () => { try { const k = 'haedal-gallery:ctx-reload', n = JSON.parse(sessionStorage.getItem(k) || '[]').filter(t => Date.now() - t < 300000); if (n.length >= 2) return; n.push(Date.now()); sessionStorage.setItem(k, JSON.stringify(n)); } catch (e) {} location.reload(); };
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lostAt = performance.now(); }, false);
+  canvas.addEventListener('webglcontextrestored', again, false);
+  setInterval(() => { if (lostAt && document.visibilityState === 'visible' && performance.now() - lostAt > 4000) { lostAt = 0; again(); } }, 1000); }   // 그래픽 연결 끊김 → 다시 열기(최적화 2026-11-27)
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 const scene = new THREE.Scene();
 const BASE_FOV = coarse ? 75 : 70;   // 1인칭 눈높이(작가님 결정): 화각을 넓혀 좁은 곳도 덜 답답하게
@@ -1041,19 +1057,22 @@ const focusFrom = (x, y, z, nx, nz, dist = 2.6) => ({ pos: [x + nx * dist, z + n
 const animators = [];
 // 홍보 포스터 한 장(종이 + 흰 테, 그림 비율에 맞춰 폭을 정함). 걸 전시가 없으면 big 자리는 대표작(HD-2026-001), 작은 자리는 null.
 //   slot: 자리 번호(작은 자리끼리 1~3순위를 나눠 건다) / h: 높이(m) / tape: 모서리 테이프 / back: 뒤판 색(없으면 흰 종이 테만)
-function promoPoster(slot, h, { big = false, tape = false, back = null, toneMapped = true } = {}) {
+const PROMO_TEX = new Map();   // 그림 주소 → { t, fits }: 같은 포스터 그림은 한 장만(최적화 2026-11-27)
+function promoPoster(slot, h, { big = false, tape = false, back = null, toneMapped = true, online = false } = {}) {
   const e = promoFor(slot), w0 = WORKS_INDEX.find(w => w.id === 'HD-2026-001');
   if (!e && (!big || !w0)) return null;
-  const g = new THREE.Group(), src = e ? posterSrc(e) : workImg(w0);
+  const ol = online && e && onlinePosterOn(), g = new THREE.Group(), src = ol ? ONLINE_POSTER : e ? posterSrc(e) : workImg(w0);
   const m = new THREE.MeshBasicMaterial({ color: 0xf2efe9, toneMapped, side: THREE.DoubleSide });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m), edge = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: back ?? 0xf6f3ee, toneMapped, side: THREE.DoubleSide }));
   face.position.z = .004; edge.position.z = .001; g.add(edge, face);
   const tapes = tape ? [-1, 1].map(s => { const t = new THREE.Mesh(new THREE.PlaneGeometry(h * .2, h * .065), new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: .85, toneMapped: false, side: THREE.DoubleSide })); t.rotation.z = s * -.6; g.add(t); return [s, t]; }) : [];
   const fit = a => { face.scale.set(h * a, h, 1); edge.scale.set(h * a + h * .04, h * 1.04, 1); for (const [s, t] of tapes) t.position.set(s * h * a / 2, h / 2, .007); };
   fit(.8);
-  const t = loader.load(src, t => fit(t.image.width / t.image.height)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; m.map = t;
+  let PT = PROMO_TEX.get(src); if (!PT) { PT = { fits: [] }; PT.t = loader.load(src, tt => { const a = tt.image.width / tt.image.height; for (const f of PT.fits) f(a); PT.fits = null; }); PT.t.colorSpace = THREE.SRGBColorSpace; PT.t.anisotropy = maxAniso; PROMO_TEX.set(src, PT); }
+  if (PT.fits) PT.fits.push(fit); else fit(PT.t.image.width / PT.t.image.height); m.map = PT.t;
   const on = e && TODAY >= e.start_date, dt = x => x.replace(/-/g, '.');
-  g.userData.info = e ? { kind: (on ? 'NOW ON VIEW' : 'UPCOMING') + ' · ' + e.type, title: e.title, meta: `${dt(e.start_date)} – ${dt(e.end_date).slice(5)} · ${e.venue}`, img: src, links: [[SITE + '/', '홈페이지에서 보기']] }
+  g.userData.info = ol ? { kind: 'NOW ON VIEW · 온라인 개인전', title: e.title, meta: ONLINE_DATES + ' · shinhaedal.com', img: src, links: [[SITE + '/', '홈페이지에서 보기']] }
+    : e ? { kind: (on ? 'NOW ON VIEW' : 'UPCOMING') + ' · ' + e.type, title: e.title, meta: `${dt(e.start_date)} – ${dt(e.end_date).slice(5)} · ${e.venue}`, img: src, links: [[SITE + '/', '홈페이지에서 보기']] }
     : { kind: '대표작', title: w0.title, meta: `${w0.year} · ${w0.size} cm`, img: src, links: [[SITE + '/', '홈페이지에서 보기']] };
   pickable(g, g.userData.info);
   return g;
@@ -1117,15 +1136,19 @@ function drawHero(t) {
   g.fillText('쉽게 들어와서 오래 머무는 작업.', W * .045, H * .86); g.fillText('순서가 다를 뿐, 깊이는 같습니다.', W * .045, H * .955);
   heroTex.needsUpdate = true;
 }
-let heroT = 0;
-animators.push((t, dt) => { heroT += dt; if ((heroT * 30 | 0) !== ((heroT - dt) * 30 | 0)) drawHero(heroT); });
+let heroT = 0, HERO_SC = null, heroLast = -1; const _heroF = new THREE.Frustum(), _heroM = new THREE.Matrix4();   // 보일 때만 다시 그린다(최적화 2026-11-27)
+animators.push((t, dt) => { heroT += dt; if (!HERO_SC || (heroT * 30 | 0) === (heroLast * 30 | 0)) return;
+  for (let p = HERO_SC; p; p = p.parent) if (!p.visible) return;
+  if (camera.position.distanceTo(HERO_SC.position) > 45) return;
+  _heroM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _heroF.setFromProjectionMatrix(_heroM); if (!_heroF.intersectsObject(HERO_SC)) return;
+  heroLast = heroT; drawHero(heroT); });
 
 /* ───────── 전시 안내(로비 · 작가소개 함께 씀) ───────── */
 // 개인전(홍보 1순위) 머리글 + 포스터 + 설명. wx·nx: 벽 자리와 바라보는 쪽, zl: 보는 사람 기준 왼쪽 끝 z, s: 크기 배율, by: 포스터 밑 높이
 const SOLO = promoFor(0);   // 홍보 1순위(홈 첫 화면에 나오는 전시의 1순위)
 const exDates = (e) => `${e.start_date.replace(/-/g, '.')} – ${e.end_date.slice(5).replace('-', '.')}`;
 const exVenue = e => e.venue.split(',').slice(0, 2).join(',');
-function exhibitSolo(wx, nx, zl, s = 1, by = .95) {
+function exhibitSolo(wx, nx, zl, s = 1, by = .95, online = false) {
   const solo = SOLO; if (!solo) return;
   const rz = -nx, Z = d => zl + rz * d * s, on = TODAY >= solo.start_date, dday = Math.round((Date.parse(solo.start_date) - Date.parse(TODAY)) / 864e5);
   const head = letters(2.3 * s, .5 * s, (g, W, H) => {
@@ -1133,15 +1156,17 @@ function exhibitSolo(wx, nx, zl, s = 1, by = .95) {
     font(g, H * .44, 400, FONT_K); g.fillText(solo.type === '개인전' ? '신해달 개인전' : solo.type, 0, H * .82);
   });
   place(head, wx, by + 2.35 * s, Z(1.15), nx, 0);
-  const poster = cutout(posterSrc(solo), 1.95 * s, { alpha: false });
+  const pSrc = online && onlinePosterOn() ? SUN_POSTER : posterSrc(solo);
+  const poster = cutout(pSrc, 1.95 * s, { alpha: false });
   place(poster, wx, by, Z(.65), nx, 0);
   const cap = letters(1.0 * s, 1.4 * s, (g, W, H) => {
     font(g, H * .085, 700, FONT_B); textBlock(g, wrapText(g, solo.title, W), 0, H * .1, H * .1);
     font(g, H * .05, 400, FONT_M, INK2); { const t = solo.title_en || '', w = g.measureText(t).width; if (w > W * .98) font(g, H * .05 * W * .98 / w, 400, FONT_M, INK2); g.fillText(t, 0, H * .3); }   // 긴 영문 제목은 폭에 맞춰 줄인다(잘리지 않게)
     font(g, H * .055, 500, FONT_B); textBlock(g, [exDates(solo), exVenue(solo)], 0, H * .42, H * .075);
+    if (onlineOn(solo) && !solo.online) { font(g, H * .055, 700, FONT_B, '#2f7d6d'); textBlock(g, ['온라인 개인전', `${ONLINE_SHOW.start.replace(/-/g, '.')} – ${ONLINE_SHOW.end.slice(5).replace('-', '.')}`], 0, H * .64, H * .075); }
   });
   place(cap, wx, by + .7 * s, Z(2.1), nx, 0);
-  const info = { kind: (on ? 'NOW ON VIEW' : 'UPCOMING') + ' · ' + solo.type, title: solo.title, meta: `${exDates(solo)} · ${solo.venue}`, img: posterSrc(solo),
+  const info = { kind: (on ? 'NOW ON VIEW' : 'UPCOMING') + ' · ' + solo.type, title: solo.title, meta: `${exDates(solo)} · ${solo.venue}`, img: pSrc,
     exTitle: '출품작', ex: solo.work_nos.split(',').map(id => (WORKS_INDEX.find(w => w.id === id) || {}).title || id), links: [[SITE + '/', '홈페이지에서 보기']], focus: focusFrom(wx, by + 1.05 * s, Z(1.3), nx, 0, 3.6 * s) };
   pickable(poster, info); pickable(cap, info);
 }
@@ -1167,7 +1192,7 @@ function exhibitUpcoming(wx, nx, zc, y = 2.3) {
   const LB = ROOMS.lobby;
   // 서쪽 벽: 지금 전시(개인전) 하나만 크게. 예정 전시는 작가소개 방 로비 문 옆 벽으로 옮김(작가님 2026-11-13)
   const wallX = LB.x0 + .16;
-  exhibitSolo(wallX, 1, 17.75, 1.35, .8);
+  exhibitSolo(wallX, 1, 17.75, 1.35, .8, true);   // 로비: 온라인 개인전 기간엔 새 포스터
   doorSign('작가소개', 'ABOUT THE ARTIST', wallX, 3.45, 11.4, 1, 0, 2.2);
   // 동쪽 벽: 관람 안내도를 크게
   const ex = LB.x1 - .16;
@@ -1299,7 +1324,7 @@ function exhibitUpcoming(wx, nx, zc, y = 2.3) {
     layout(); paint(0);
     document.fonts.addEventListener('loadingdone', () => { layout(); paint(blocks[idx] ? blocks[idx].y : 0); });
     let idx = 0, from = 0, to = 0, k = 1, wait = blocks[0].hold;
-    if (!reduceMotion) animators.push((time, dt) => {
+    if (!reduceMotion) animators.push((time, dt, me) => { if (me && !['artist', 'lobby'].includes(zoneOf(me.x, me.z))) return;   // 작가소개·로비 밖에선 멈춤(최적화 2026-11-27)
       if (k < 1) { k = Math.min(1, k + dt / 1.4); const e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; paint(from + (to - from) * e); return; }
       if ((wait -= dt) > 0) return;
       const next = (idx + 1) % blocks.length;
@@ -1339,7 +1364,7 @@ function exhibitUpcoming(wx, nx, zc, y = 2.3) {
 // 묶음 = 연작(series_key가 같은 작품들) 또는 단독 작품. 묶음은 가장 새 작품 번호 순, 첫 묶음이 '신작'
 // 걸 자리 = 방마다 걷는 차례대로 벽면을 채운다. 모자라면 가벽을 세운다. 벽면의 d는 보는 사람의 오른쪽(캡션이 작품 오른쪽 아래에 오게)
 const parseSize = s => { const m = String(s).match(/([\d.]+)\s*[×xX*]\s*([\d.]+)/); return m ? [parseFloat(m[1]), parseFloat(m[2])] : [30, 30]; };
-const hangable = WORKS_INDEX.filter(w => w.id !== TOY_ID);
+const hangable = WORKS_INDEX.filter(w => !isToy(w));
 // 연작 안 순서: 아카이브에 series_order가 비어 있을 때 쓰는 작가 지정 순서
 const ORDER_FALLBACK = { 'HD-2026-002': 1, 'HD-2026-011': 2, 'HD-2025-004': 3 };
 const FIRST_WORK = 'HD-2026-001';
@@ -1419,7 +1444,7 @@ function interior(name, rects, box, build, near = null, zone = 'works') {   // z
 // 걸기: 묶음을 벽면에 차례로 담고, 벽면마다 남는 길이를 묶음 사이에 고르게 나눈다
 const workFocus = new Map(), workPlaced = [];
 const CAP_H = .62;
-const caption = (w, light, right = false) => letters(CAP_W - .08, CAP_H, (g, W, H) => {   /* right: 오른쪽 맞춤 */   // light: 어두운 벽용 밝은 글자   // 작품 오른쪽, 마지막 줄이 작품 아랫면에 닿도록 아래에서부터 쌓는다
+const caption = (w, light, right = false, top = false) => { const cu = { used: 1 }; const m = letters(CAP_W - .08, CAP_H, (g, W, H) => {   /* top: 위에서부터 쌓음(작품 아래 캡션) */   /* right: 오른쪽 맞춤 */   // light: 어두운 벽용 밝은 글자   // 작품 오른쪽, 마지막 줄이 작품 아랫면에 닿도록 아래에서부터 쌓는다
   const D = DETAIL[w.id] || {}, rows = [];
   const add = (text, size, weight, fam, color, max = 2) => { font(g, H * size, weight, fam, color); for (const l of wrapText(g, text, W).slice(0, max)) rows.push([l, size, weight, fam, color]); };
   const c1 = light ? '#ece6dc' : INK, c2 = light ? '#b9b2a6' : INK2, c3 = light ? '#cfc8bc' : '#3b342d';
@@ -1427,9 +1452,10 @@ const caption = (w, light, right = false) => letters(CAP_W - .08, CAP_H, (g, W, 
   add(w.title_en || D.en || '', .072, 400, FONT_M, c2);
   add((D.medium || '').split(' · ')[0], .078, 400, FONT_B, c3);
   add(`${w.size} cm · ${w.year}`, .078, 400, FONT_B, c3, 1);
+  if (top) { let y = 0; rows.forEach(([l, size, weight, fam, color], i) => { font(g, H * size, weight, fam, color); g.textAlign = right ? 'right' : 'left'; y += H * size; g.fillText(l, right ? W : 0, y); y += H * size * .32; if (i === 0 || i === 1) y += H * .01; }); cu.used = y / H; return; }
   let y = H - H * .03;
   for (let i = rows.length - 1; i >= 0; i--) { const [l, size, weight, fam, color] = rows[i]; font(g, H * size, weight, fam, color); g.textAlign = right ? 'right' : 'left'; g.fillText(l, right ? W : 0, y); y -= H * size * 1.32; if (i === 2 || i === 1) y -= H * .01; }
-}, 520);
+}, 520); m.userData.cu = cu; return m; };
 const edgeMat = new THREE.MeshStandardMaterial({ color: 0x0f0c0b, roughness: .4 });
 // 빛 웅덩이 판(작가님 결정 2026-11-25, 자문 1-A): 가운데 따뜻한 흰빛, 가장자리로 부드럽게 사라짐(위쪽이 조금 더 밝게, 위에서 비추는 느낌)
 const POOL_T = canvasTex(256, 256, (g, w, h) => {
@@ -1450,10 +1476,11 @@ function putWork(w, ww, hh, x, cy, z, [nx, nz], [dx, dz], light, where, capAt) {
   place(g, x, cy, z, nx, nz);
   // 빛 웅덩이(작가님 결정 2026-11-25, 자문 1-A): 진짜 SpotLight 대신 작품 뒤 벽에 부드러운 빛 번짐 판. 룸3은 진짜 빛이 있어 뺀다
   const poolM = POOL_M[(where || '').slice(0, 2)];
-  if (poolM) { const pool = new THREE.Mesh(new THREE.PlaneGeometry(hallW ? ww * 1.3 + .3 : ww + 1.3, hallW ? hh * 1.3 + .35 : hh + 1.6), poolM); pool.renderOrder = -1; place(pool, x + nx * .002, cy + (hallW ? .04 : .12), z + nz * .002, nx, nz); }
-  const CS = hallW ? HALL_CS : .72;   // 작품관 한 공간: 실제 크기에 맞춘 작은 캡션   // 캡션 크기(작가님: 글씨를 더 작게, 작품 오른쪽 아래)
+  const h2g = light && hallW ? 1 : 0;   // 2관(어두운 방): 작고 옅은 번짐
+  if (poolM) { const pool = new THREE.Mesh(new THREE.PlaneGeometry(h2g === 1 ? ww + .2 : hallW ? ww * 1.3 + .3 : ww + 1.3, h2g === 1 ? hh + .22 : hallW ? hh * 1.3 + .35 : hh + 1.6), h2g === 1 ? H2_POOL_SOFT : poolM); pool.renderOrder = -1; place(pool, x + nx * .002, cy + (hallW ? .04 : .12), z + nz * .002, nx, nz); }
+  const CS = hallW ? (light ? HALL_CS2 : HALL_CS) : .72;   // 작품관 한 공간: 실제 크기에 맞춘 작은 캡션   // 캡션 크기(작가님: 글씨를 더 작게, 작품 오른쪽 아래)
   // 캡션: 작품 오른쪽, 아랫줄이 작품 아랫면에 맞게(작가님 2026-11-15: 작품 우측 하단). 글은 캔버스 아래에서부터 쌓이므로 캔버스 아랫면 = 작품 아랫면
-  const CAP_GAP = .06, cw = (CAP_W - .08) * CS, lb = caption(w, light, !!(capAt && capAt[3])), cc = ww / 2 + CAP_GAP + cw / 2, [lx, lz] = capAt || [x + dx * cc + nx * .01, z + dz * cc + nz * .01];
+  const CAP_GAP = .06, cw = (CAP_W - .08) * CS, lb = caption(w, light, !!(capAt && capAt[3]), !!(capAt && capAt[4])), cc = ww / 2 + CAP_GAP + cw / 2, [lx, lz] = capAt || [x + dx * cc + nx * .01, z + dz * cc + nz * .01];
   lb.scale.setScalar(CS); place(lb, lx, capAt && capAt[2] != null ? capAt[2] : cy - hh / 2 + CAP_H * CS / 2, lz, nx, nz);   // capAt[2]: 캡션 아랫줄 높이를 따로 줄 때(벽감)
   // 판매완료 작품: 오른쪽 아래 모서리 바로 밑에 빨간 동그라미 스티커(작가님 2026-11-15). 판매 여부는 발행 자료 works-index.json 의 sold(판매완료만 true)
   if (w.sold) { const dot = new THREE.Mesh(new THREE.CircleGeometry(.04, 32), new THREE.MeshBasicMaterial({ color: 0xc8231c, toneMapped: false }));   // 스티커 지름 8 cm(작가님 2026-11-26: 더 크게)
@@ -1462,7 +1489,7 @@ function putWork(w, ww, hh, x, cy, z, [nx, nz], [dx, dz], light, where, capAt) {
     dot.position.set(ww / 2 - .046, -hh / 2 - .06, .004); g.add(dot); }
   if (hallW) for (const c of [...g.children]) if (c.geometry && c.geometry.type === 'CircleGeometry') {   // 작품관: 스티커는 캡션 밑, 캡션 글 첫머리에 맞춰(작가님 2026-11-26). 지름 6 cm
     const r = .03 / CS, half = (CAP_W - .08) / 2, right = !!(capAt && capAt[3]);
-    g.remove(c); c.scale.setScalar(r / .04); c.position.set(right ? half - r : -half + r, -CAP_H / 2 - r - .025 / CS, .004); lb.add(c); }
+    g.remove(c); c.scale.setScalar(r / .04); c.position.set(right ? half - r : -half + r, capAt && capAt[4] ? CAP_H / 2 - CAP_H * lb.userData.cu.used - r - .02 / CS : -CAP_H / 2 - r - .025 / CS, .004); lb.add(c); }
   const D = DETAIL[w.id] || {};
   const info = { kind: D.en || w.title_en || w.id, title: w.title, meta: D.medium || `${w.year} · ${w.size} cm`, body: (D.body || []).join('\n\n'), ex: D.ex, img: workImg(w), id: w.id,
     links: [[`${SITE}/works/w/${w.id}/`, '작품 페이지'], [`${SITE}/contact/`, '작품 문의', true]], where, focus: focusFrom(x, cy, z, nx, nz, hallW ? Math.max(.7, hh * 1.7) : Math.max(2.4, hh * 1.6)) };
@@ -1515,169 +1542,402 @@ const oakT = canvasTex(512, 512, (g, w, h) => {   // 밝은 참나무 마루(폭
   g.fillStyle = '#b9a789'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < n; i++) { let y = -r() * h; while (y < h) { const L = h * (.35 + r() * .45), v = Math.round(214 + r() * 16); g.fillStyle = `rgb(${v},${v - 18},${v - 42})`; g.fillRect(i * s, y, s - 1.5, L - 1.5); g.fillStyle = 'rgba(150,120,85,.08)'; for (let k = 0; k < 5; k++) g.fillRect(i * s + r() * s, y, 1, L); y += L; } }
 });
-/* ── 작품관 한 공간(작가님 결정 2026-11-26) ──
-   룸1~4를 큰 한 공간(20 × 12 m, 천장 3.3 m)으로. 가운데 굵은 벽 하나로 큰 ㄷ자(작가님 2026-11-26: 가벽 없이).
-   작품은 실제 크기의 1.5배, 가운데 145 cm 한 줄. 동선 가안(작가님 2026-11-26): 첫 작품 벽을 동쪽 벽까지 이어 입구 쪽을 앞마당으로 →
-   왼쪽(서쪽)으로 ① 저작권 → 서쪽 벽 ② N차적 → 북쪽 벽에서 내려온 칸막이 3개가 나눈 칸 ③ POV · ④ 의사표시 · ⑤ 점유→공역 · ⑥ 헌법 → 출구.
-   소급효는 마지막일 필요 없음(작가님): ⑥ 헌법 안에 조문 차례로. 작품은 발행 자료로 저절로 걸리고, 자리가 모자라면 여유 벽 → 덧 벽(빠지는 작품 없음) */
-// 갤러리에 적어 둔 글(DETAIL)이 없는 작품은 홈페이지 작품 자료(data/works/<id>.json)에서 재료·영문 제목·설명·전시 이력을 채운다(작가님 2026-11-26: 신작 재료·정보가 빠짐).
-// 홈페이지 자료가 먼저다(어드민에서 고치면 갤러리도 따라가게, 2026-11-26). 홈페이지 자료가 빈 칸만 갤러리에 적어 둔 글로 채운다
-await Promise.all(hangable.map(async w => {
+/* ── 1관 · 개인전 「나전칠기로 ART하는 法」(작가님 결정 2026-11-27) ──
+   온라인 개인전(2026-11-30 00:00 ~ 12-06 23:59 KST): 작품관을 1관 · 2관으로 나눈다. 차례 작가소개 → 1관 → 2관 → 중정(복도 없음).
+   1관 = 갤러리비브(서울) 한 방을 실제 배치 그대로 1.5배로. 실제 평면: 북쪽 벽 1(5.57 m), 동쪽 벽 2(9.10 m), 남쪽 벽 3(3.80 m, 동쪽 끝 문은 막음), 서쪽 유리 정면.
+   작가소개 북쪽 문에서 곧장 유리 정면의 입구로 들어오게 방을 90° 돌려 둔다: 유리 정면 = 남쪽(작가소개 쪽), 벽 1 = 서쪽, 벽 2 = 북쪽, 벽 3 = 동쪽.
+   들어와서 왼쪽 → 벽 1(남 → 북) → 벽 2(서 → 동) → 벽 3(북 → 남) → 유리 정면 동쪽 끝 출구(실제 남서 유리문) → 2관.
+   벽마다 작품 자리는 실제 사진(gallery-plan/ref/viv/wall1~3-photo.jpg)에서 잰 비율. 캡션은 실제처럼 작게(벽 1·2는 오른쪽 아래, 벽 3은 작품 밑).
+   걸지 않는 것(작가님): 벽에 매단 봉제인형, 보라색 카드. 바람은 점유는 벽 2 대기권 왼쪽(작가님 2026-11-28). */
+// 갤러리에 적어 둔 글(DETAIL)이 없는 작품은 홈페이지 작품 자료(data/works/<id>.json)에서 재료·영문 제목·설명·전시 이력을 채운다(작가님 2026-11-26).
+// 홈페이지 자료가 먼저다(어드민에서 고치면 갤러리도 따라가게). 홈페이지 자료가 빈 칸만 갤러리에 적어 둔 글로 채운다
+await Promise.all([...hangable, ...WORKS_INDEX.filter(isToy).slice(0, 1)].map(async w => {
   const D = DETAIL[w.id] || {};
   const j = await getJSON('works/' + w.id + '.json', null); if (!j) return;
   const size = String(j.size || w.size || '').replace(/\s*[xX*×]\s*/, ' × ');
   if (j.material) D.medium = `${j.material} · ${size} cm · ${j.year || w.year}`;
   if (j.title_en) D.en = j.title_en;
   if (j.caption) D.body = j.caption.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
-  if (j.exhibitions) D.ex = j.exhibitions.split('\n').map(t => t.trim()).filter(Boolean);   // 전시 이력은 늘 홈페이지 자료로(적어 둔 글에 지난 '[예정]'이 남아 있었다, 2026-11-26)
+  if (j.exhibitions) D.ex = j.exhibitions.split('\n').map(t => t.trim()).filter(Boolean);
   DETAIL[w.id] = D;
 }));
-const HALL_STAMP = [R1.x0 + 1.4, 3.4];   // 조개 도장: 서쪽 다리 남쪽 끝
-const HALL_LEFT = [];   // 자리가 모자라 못 건 작품(경고용)
-const HALL_DOOR = { x0: -13.25, x1: -11.45, h: 2.6 };   // 북쪽 벽 출구 → 어두운 전실(중정으로)
-// 큰 ㄷ자(작가님 2026-11-26: 가벽 없이). 동쪽 벽에 붙은 굵은 벽 하나(천장까지)가 방을 ㄷ자로 만든다.
-// 입구(남쪽) → 왼쪽(서쪽)으로 남쪽 다리 → 서쪽 다리 → 북쪽 다리 동쪽으로 → 출구(북쪽 벽 동쪽 끝)
-const CORE = [R1.x0 + 5.1, R1.x1, .3, 1.5];   // 가운데 벽: 서쪽 다리 폭 5.1 m, 남쪽 다리 4.9 m, 북쪽 다리 5.9 m
-// 구역 정하기: 어드민 zone 칸(앞으로) → 제목 → 연작. 구역 안 차례는 아래 낱말 차례(법학박사 자문 순서, 헌법은 조문 차례)
-const ZONES = ['z1', 'z2', 'z3', 'z4', 'z5', 'z6'];
-const ZONE_WORDS = {
-  z1: ['저작인접권자', '권리누적', '권리소진', '블루북'],   // 권리누적은 첫 작품 바로 옆(전문가 자문 4-A, 작가님 2026-11-26)
-  z4: ['내용증명', 'dear', 'from', '擇', '緣', '그의사에의한다'],
-  z5: ['바람은점유', '대기권', '무주의바다', '우주조약'],   // 우주조약 II는 같은 자리, 번호 차례로 뒤
-  z6: ['ㄷㅎㅁㄱㅎㅂ', '주권', '행복추구권', '소급효', '초상권', '퍼블리시티권'],   // 전문·제1조 → 제1조 2항 → 제10조 → 제13조 → 얼굴의 권리
+// 방(1.5배): 동서 13.65(실제 벽 2) × 남북 8.36(실제 벽 1), 천장 3.6. 입구(실제 북쪽 유리문, 벽 1에서 3.0 m → 4.5 m)를 작가소개 문(DOORX)에 맞춘다
+const V1K = 2;   // 방 가로(동서)는 실제의 2배, 세로(남북)는 1.5배 그대로(작가님 2026-11-27: 넓히되 북쪽 2관과 겹치지 않게). 작품·캡션은 1.5배
+// 서쪽으로 옮김(작가님 2026-11-27 A): 동쪽 끝이 중정에 겹쳐 중정 바닥이 검게 보였다 → 동쪽 벽을 작품관 동쪽 벽(-10.4) 안쪽에 맞춤
+const V1 = { x0: -10.6 - 9.10 * V1K, x1: -10.6, z0: 9.25 - 5.57 * 1.5, z1: 9.25, h: 3.6 };
+const V1_IN = [DOORX - 1.25, DOORX + 1.25];            // 입구 = 작가소개 북쪽 문과 같은 폭
+const V1_OUT = [V1.x1 - 1.85, V1.x1 - .35];           // 출구(실제 남서 유리문 자리) → 2관
+const V1_W3 = 9.25 - V1.z0;                           // 벽 3 길이 = 동쪽 벽 전체(작가님 2026-11-27: 실제 문 자리라 빈 칸이 생기면 온라인 관람객은 이유를 모르니, 전시대·작품 간격을 넓혀 벽 전체를 씀)
+const HALL_DOOR = { x0: -13.25, x1: -11.45, h: 2.6 };   // 예전 작품관 출구(중정 전실 코드가 쓴다). 1관에서는 쓰지 않는다
+const HALL_STAMP = [V1_OUT[0] + .2, V1.z1 - 1.3];      // 조개 도장: 2관으로 가는 1관 출구 앞(작가님 2026-11-27)
+const HALL1_START = [V1.x0 + 3.4, V1.z1 - 0.125 * (V1.z1 - V1.z0)];         // 메뉴 '작품관': 벽 1의 첫 작품(001) 정면
+const HALL_LEFT = [];
+const HALL_GB = [];
+// 1관 벽 1: 서문(A2) · 작가소개(A4) — 작가님이 주신 판의 글 그대로(2026-11-27). 지어내지 않는다
+const V1_INTRO = {
+  title: '나전칠기로 ART하는 法', head: '공예와 현대미술의 경계가 있는가?',
+  body: ['실용성의 유무일까, 숙련된 기술일까, 작가가 전달하려는 메시지일까. 혹은 재료의 물성을 탐구하고 새로운 표현을 찾아가는 과정에서 그 경계는 이미 흐려지고 있는 것일까.',
+    '나전칠기는 오랜 시간 고유한 미학과 기술적 체계를 발전시켜 온 예술이다. 작가에게 평면 작업으로의 전환은 공예를 예술로 바꾸는 과정이 아니라, 익숙한 재료와 기법으로 무엇을 더 표현할 수 있는지 질문하는 과정이었다.',
+    '옻칠과 천연자개를 비롯한 다양한 재료의 물성을 탐구하고 현대적 소재를 결합하는 실험은 그 질문에서 출발한다. 작가는 재료의 아름다움과 기술의 완성도에 더해, 그것들이 작품의 이야기와 어떻게 관계 맺는지를 탐색한다.',
+    '법학을 공부하고 가르쳐 온 작가는 법과 사회의 규범 속에서 작품의 소재를 발견한다. 수영을 못하는 조개배달부 ‘얼빵해달’은 작품 속 예술적 대리인이 되어 법학적 개념을 엉뚱한 장면으로 바꿔 놓는다. 얼빵해달의 이야기인 줄 알았던 것이 어느새 관객 자신의 일상과 겹쳐진다.',
+    '《나전칠기로 ART하는 法》에서 ‘法’은 작품의 소재인 법률이자, 나전칠기로 예술을 표현하는 작가 자신의 ‘고민법’이다.'],
+  sign: '신해달 작가', quote: '“‘나’를 ‘우리’로 만드는 건 생각보다 간단한 행동으로 가능하다는 것을 증명한 작가.”', critic: '정봉주 비평가',
 };
-const SERIES_ZONE = { 'n-th-derivative': 'z2', pov: 'z3', territory: 'z5' };
-const normT = (t) => String(t || '').toLowerCase().replace(/[\s!?.,:;'"·∞*()\-–—「」]/g, '');
-function hallZoneOf(w) {
-  if (w.zone && ZONES.includes(w.zone)) return w.zone;
-  const t = normT(w.title);
-  if (t.includes('효력발생')) return 'z2';   // 효력발생 하트는 nn차적 d 옆(작가님 2026-11-26)
-  for (const z of ['z6', 'z4', 'z5', 'z1']) if (ZONE_WORDS[z].some(k => t.includes(k))) return z;
-  return SERIES_ZONE[w.series_key] || null;   // 모르는 작품은 맨 뒤(신작)로
+const V1_BIO = {
+  name: '신해달', en: 'SHIN HAEDAL', role: '나전칠기 ARTIST', 
+  lead: '독해하고, 해석하고, 번역하는 것.\n저는 법을 읽고 의미를 찾아, 그것을 나전칠기의 언어로 옮깁니다.',
+  intro: ['오랫동안 법을 공부하고 가르치며 텍스트의 의미를 읽고 해석해왔습니다.', '우연히 마주한 옻칠의 느리고 정직한 공정에 마음을 빼앗겼고, 텍스트 속에 살던 시간은 버려지는 대신 손의 시간과 하나로 이어졌습니다.', '예전에는 법을 논문과 강의로 설명했다면, 지금은 옻칠과 자개로 이야기합니다.'],
+  left: [['EDUCATION', [['2014', '중앙대학교 일반대학원 법학과 박사수료'], ['2012', '중앙대학교 일반대학원 법학과 석사'], ['2009', '단국대학교 법학과 학사']]],
+    ['CERTIFICATIONS', [['2024', '국가유산청 국가유산 수리장인전문교육(칠공) 수료'], ['2022', '국가유산청 국가유산수리기능자(칠공) 취득 (자격번호 011580)']]],
+    ['COMPETITIONS', ['세종시문화관광재단 한글콘텐츠 공모전 선정', 'LART 재료의 언어전 공모전 선정']]],
+  right: [['SOLO EXHIBITION', [['2026', '《나전칠기로 ART하는 法》, 갤러리비브, 서울']]],
+    ['SELECTED GROUP EXHIBITIONS', [['2026', '《요코하마 국제아트페스티벌》, 요코하마시민갤러리, 일본'], ['2026', '《제주바람전》, 서귀포예술의전당, 제주도'], ['2026', '하나은행 본점 하나증권 PB센터, 서울'],
+      ['2026', '《숨을 고르는 순간》, 갤러리비브, 서울'], ['2026', '《재료의 언어》, 마루아트센터, 서울'], ['2026', '《인사아트위크》, 리수갤러리, 서울'], ['2026', '《9인9색전》, 갤러리 가우디움, 서울'],
+      ['2026', '《CODE NAME: BLUE》, 레온갤러리, 서울'], ['2026', '《여름, 빛을 켜다 전》, W갤러리, 분당'], ['2025', '세종시문화관광재단 한글콘텐츠 공모선정전시, 세종'], ['2022', '《효시:칠하다》, 신도림 고리, 서울']]],
+    ['SELECTED ART FAIRS', [['2026', '《ART SHOPPING PARIS》, 카루젤 뒤 루브르, 파리, 프랑스'], ['2026', '《서울아트살롱》, 그랜드 하얏트 호텔, 서울'], ['2026', '《URBAN BREAK & TOYCON SEOUL》 단독 부스, 코엑스, 서울'],
+      ['2026', '《LOOPOP》, 더현대 백화점, 서울'], ['2026', '《UNKNOWN VIBE THE BLOOM》, 신라호텔, 서울'], ['2025', '《서울아트쇼》, 코엑스, 서울']]]],
+};   // 방명록 책상 앞 자리(x, z) — 통계·창에서 쓴다
+const HALL1_LI = 14, H2_SI = 3;   // 빛을 줄이며(2026-11-27) 밝기를 맞춘 값: 1관 점광 세기, 2관 벽 조명 기본 세기
+const HALL_CS = .4,   // 1관 캡션: 처음(.2)의 2배(작가님 2026-11-30 B '캡션이 너무 작아', 1.5배 · 2.5배 샘플은 지움)
+  HALL_CAPW = .06 + (CAP_W - .08) * HALL_CS;
+const H2_POOL_SOFT = poolMat(.5);   // 2관 빛 번짐: 절반 세기(작가님 2026-11-27 A)
+// 시안(2026-12-01, 리디자인 3단계): 1관 분위기 세 안. ?look=가 갤러리 대비 · 나 확산 천장 · 다 칠흑 나전함. 바닥·벽·천장·빛만 바꾸고 작품 사진은 그대로. 작가님이 고르면 정리한다
+const LOOK = ({ '가': 'a', '나': 'b', '다': 'c', a: 'a', b: 'b', c: 'c' })[''] || '';
+const lookFloor = {
+  a: () => std({ roughness: .78, map: canvasTex(1024, 1024, (g, w, h) => {   // 따뜻한 회색 무광 콘크리트, 4 m 판(줄눈 가늘게)
+    const r = rng(11); g.fillStyle = '#8d877f'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) { const x = r() * w, y = r() * h, rr = 60 + r() * 220, c = g.createRadialGradient(x, y, 0, x, y, rr), d = r() < .5 ? '0,0,0' : '255,250,240'; c.addColorStop(0, `rgba(${d},${.04 + r() * .05})`); c.addColorStop(1, `rgba(${d},0)`); g.fillStyle = c; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    speckle(g, w, h, 9000, 2, ['#6f6a63', '#a29b92', '#7c766e'], .35, r);
+    g.fillStyle = 'rgba(40,36,32,.45)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); }) }),
+  b: () => std({ roughness: .45, map: canvasTex(1024, 1024, (g, w, h) => {   // 밝은 회색 테라초, 줄눈 없음
+    const r = rng(23); g.fillStyle = '#d6d3cc'; g.fillRect(0, 0, w, h);
+    speckle(g, w, h, 5000, 7, ['#b9b4ab', '#8f8a82', '#ece9e2', '#a7a097', '#c9c1b2'], .8, r);
+    speckle(g, w, h, 600, 12, ['#7d776f', '#e8e3d8', '#b0a593'], .7, r); }) }),
+  c: () => new THREE.MeshPhysicalMaterial({ color: 0x1b1a1c, roughness: .32, clearcoat: .5, clearcoatRoughness: .3 }),   // 무광 검은 칠(약한 반사)
+};
+// 벽 구석 그늘(굽기 전 임시): 바닥 쪽과 천장 쪽 벽을 조금 어둡게
+function lookWallAO(m, lo, hi, key) {
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <dithering_fragment>', `gl_FragColor.rgb *= mix(${lo.toFixed(2)}, 1.0, smoothstep(0.0, .55, vWY)) * mix(${hi.toFixed(2)}, 1.0, smoothstep(3.6, 2.7, vWY));\n#include <dithering_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'lookAO' + key;
 }
-function zoneRank(w, z) {
-  if (w.zone_order != null) return w.zone_order;
-  if (z === 'z2' && normT(w.title).includes('효력발생')) return 1e6;   // N차적 연작 맨 뒤(nn차적 d 다음)
-  if (z === 'z3' && POV_ORDER_H[w.id] != null) return POV_ORDER_H[w.id];
-  const t = normT(w.title), ks = ZONE_WORDS[z] || [];
-  const i = ks.findIndex(k => t.includes(k));
-  if (i >= 0) return i;
-  return w.series_order ?? ORDER_FALLBACK[w.id] ?? POV_ORDER_H[w.id] ?? 99;
-}
-const POV_ORDER_H = { 'HD-2026-006': 1, 'HD-2026-007': 2, 'HD-2026-003': 3, 'HD-2026-010': 4 };   // 출근 → 퇴근 → 업무 중 → 유급휴일(작가님 2026-11-26)
-// 벽면: o 시작점, d 읽는 쪽(보는 사람의 오른쪽), n 방 쪽, len 길이, rev 걷는 차례가 d와 반대, end 끝(d 쪽)에 붙여 건다
-const HF = (name, o, n, len, rev = false, end = false) => ({ name: '작품관 · ' + name, o, n, d: [n[1], -n[0]], len, rev, end });
-// 걷는 차례의 벽면. 첫 작품이 맨 처음(입구 앞 가운데 벽 동쪽 끝)이고, 법 순서대로 이어 건다
-const ROUTE = [
-  HF('가운데 벽 남면', [CORE[0] + .3, CORE[3] + .01], [0, 1], (DOORX + .5) - (CORE[0] + .3), true, true),
-  HF('남쪽 벽 서쪽', [DOORX - 1.6, R1.z1 - .02], [0, -1], (DOORX - 1.6) - (R1.x0 + .4)),   // 남쪽 다리 건너편
-  HF('서쪽 벽', [R1.x0 + .02, R1.z1 - .4], [1, 0], R1.z1 - .4 - (R1.z0 + .4)),
-  HF('북쪽 벽', [R1.x0 + .4, R1.z0 + .02], [0, 1], HALL_DOOR.x0 - .2 - (R1.x0 + .4)),
-  HF('가운데 벽 북면', [R1.x1 - .4, CORE[2] - .01], [0, -1], R1.x1 - .4 - (CORE[0] + .3), true),   // 북쪽 다리 건너편, 출구 쪽으로 걸으며
-  HF('동쪽 벽 (출구 옆)', [R1.x1 - .02, R1.z0 + .5], [-1, 0], CORE[2] - .3 - (R1.z0 + .5), true),   // 북쪽 다리 끝
+const HALL_CS2 = .3;   // 2관(어두운 방) 캡션은 1관의 1.5배(작가님 2026-11-27 A: 어두워 안 읽혔다)   // 실제 전시장처럼 작은 캡션(약 24 × 12 cm, 실제 명제표의 1.5배쯤)
+// 벽: o 시작점(걷는 차례의 왼쪽 끝), d 읽는 쪽(보는 사람의 오른쪽), n 방 쪽, len
+const VW = (name, o, n, len) => ({ name: '작품관 · 1관 ' + name, o, n, d: [n[1], -n[0]], len });
+const WALL1 = VW('벽 1', [V1.x0 + .01, V1.z1], [1, 0], V1.z1 - V1.z0);
+const WALL2 = VW('벽 2', [V1.x0, V1.z0 + .01], [0, 1], V1.x1 - V1.x0);
+const WALL3 = VW('벽 3', [V1.x1 - .01, V1.z0], [-1, 0], V1_W3);
+// 걸 자리: [작품 번호, 벽 길이에 대한 가운데 자리(실제 사진에서 잰 비율)]. cap: 'L' 캡션을 왼쪽에(짝의 앞 작품), 'B' 작품 밑
+// 입구 벽(서문 · 작가소개 서쪽)과 벽 1에 작품 나누기(작가님 2026-11-27 '나눠서'). 차례는 그대로: 서문 → 작가소개 → 입구 벽 작품 → 모서리 → 벽 1. 첫 작품은 늘 HD-2026-001
+//   입구 벽 2점 · 벽 1에 3점(작가님 2026-11-27 A, 1점 · 3점 샘플은 지움)
+const V1_SPLIT = 2;
+const V1_W1_ALL = ['HD-2026-001', 'HD-2026-016', 'HD-2026-015', 'HD-2026-008', 'HD-2026-017'];
+// 서문 · 작가소개 판 크기(작가님 2026-11-27 '온라인 전시니까 더 크게', B 2배 고름. 1.5배 샘플은 지움)
+const PK = 2;
+const P_IW = .63 * PK, P_BW = .297 * PK, P_DL = V1_IN[0] - 1.1 - .55;   // 판 너비(서문 A2 · 작가소개 A4, 1.5배 바탕에 PK배), 책상 왼쪽 끝
+const P_IX = P_DL - .74 - P_IW / 2, P_BX = P_DL - .74 - P_IW - .74 - P_BW / 2;   // 판 가운데: 책상 → 서문 → 작가소개(사이 0.74 m)
+const P_YK = (PK - 1) * .15;   // 큰 판은 가운데를 조금 올린다
+const HALL1_INTRO = [P_IX, V1.z1 - .2 - (1.9 + (PK - 1) * .4)];   // 메뉴 '작품관'·홈페이지 #works(작가님 2026-11-27): 전시 서문 판 정면 앞, 남쪽(서문)을 본다
+const V1_BIO_X = P_BX;   // 작가소개 판 가운데
+const V1_SW0 = V1_BIO_X - (P_BW / 2 - .1485) - .2 - .74 - .25;   // 입구 벽 작품 줄의 동쪽 끝(작가소개 판에서 한 칸 띄움)
+const WALL0 = VW('입구 벽', [V1_SW0, V1.z1 - .2 - .006], [0, -1], V1_SW0 - V1.x0);
+const V1_SPLIT_HANG = (() => { const a = V1_W1_ALL.slice(0, V1_SPLIT), b = V1_W1_ALL.slice(V1_SPLIT);
+  return [[WALL0, a.map((id, i) => [id, (i + .5) / a.length * .78])], [WALL1, b.map((id, i) => [id, (i + 1) / (b.length + 1)])]]; })();
+const V1_HANG = [
+  ...V1_SPLIT_HANG,
+  [WALL2, [['HD-2025-002', 0.0992], ['HD-2026-009', 0.1621], ['HD-2026-018', 0.2253], ['HD-2026-013', 0.3038, 'L'], ['HD-2026-014', 0.3462], ['HD-2026-019', 0.4432, 'L'], ['HD-2026-020', 0.5215], ['HD-2026-021', 0.6471, 'L'], ['HD-2026-022', 0.6916], ['HD-2026-023', 0.7816], ['HD-2026-024', 0.8871]]],   // 양 끝 1.6 m, 도달주의 두 쌍은 6 cm로 붙임(작가님 2026-11-27). 바람은 점유는 대기권 왼쪽에 붙여 한 쌍(작가님 2026-11-28 '조금 붙여': 작품 사이 약 20 cm, 바람은 점유 캡션은 왼쪽)
+  [WALL3, [['HD-2026-011', .31], ['HD-2026-025', .398], ['HD-2026-026', .477], ['HD-2026-027', .557], ['HD-2026-028', .641], ['HD-2026-029', .72], ['HD-2026-030', .80]]],   // 2관 문에서 떨어지게 끝을 .80까지(작가님 2026-11-27)
 ];
-// 신작·넘친 작품: 입구 오른쪽 구석
-const SPARE = [HF('신작 벽 · 남쪽 벽 동쪽', [R1.x1 - .3, R1.z1 - .02], [0, -1], R1.x1 - .3 - (DOORX + 1.5)), HF('신작 벽 · 가운데 벽 남면 동쪽', [DOORX + 1.2, CORE[3] + .01], [0, 1], R1.x1 - .3 - (DOORX + 1.2))];
-// 자리가 다 차면 세울 덧 벽(앞마당 서쪽). 양면을 쓴다
-const EXTRA_ISL = [[R1.x0 + 1.2, R1.x0 + 3.8, -1.6, -1.4]];   // 서쪽 다리 가운데
-const HALL_CS = .32 * SCALE, HALL_CAPW = .06 + (CAP_W - .08) * HALL_CS;   // 캡션도 작품과 같은 배율(작가님 2026-11-26)
-// 짝 작품(도달주의, 작가님 2026-11-26): 두 점 사이 12 cm, 캡션은 바깥 양옆(앞 작품은 왼쪽, 뒤 작품은 오른쪽)
-const PAIRS = [['dear', 'from'], ['擇', '緣']], PAIR_GAP = .12;
-function pairUp(list) {
-  const out = [];
-  for (let i = 0; i < list.length; i++) {
-    const a = list[i], b = list[i + 1], ta = normT(a.w.title), tb = b && normT(b.w.title);
-    if (b && PAIRS.some(([p, q]) => ta.includes(p) && tb.includes(q))) { out.push({ w: a.w, grp: [a, b], sz: [HALL_CAPW + a.sz[0] + PAIR_GAP + b.sz[0], Math.max(a.sz[1], b.sz[1])] }); i++; }
-    else out.push(a);
-  }
-  return out;
-}
-const hallGap = (a, b) => { const s = Math.max(a[0], a[1], b[0], b[1]) / SCALE; return s <= .3 ? .6 : s <= .66 ? .9 : 1.2; };   // 실제 크기로 나눠 견준다(배율이 바뀌어도 같은 작품은 같은 간격)   // 크기별 작품 사이(캡션 뒤에서 다음 작품까지)
-// 묶음(전문가 자문 3-A, 작가님 2026-11-26): 같은 연작은 40 cm로 붙이고 묶음 앞뒤는 1.2 m 띄운다. 효력발생 하트는 N차적 묶음, 초상권·퍼블리시티권은 30 cm 짝
-const grpKey = (it) => { const t = normT(it.w.title); if (t.includes('효력발생')) return 'n-th-derivative'; if (t.includes('초상권') || t.includes('퍼블리시티권')) return 'face'; return it.w.series_key || ''; };
-const hallGapIt = (a, b) => { const ka = grpKey(a), kb = grpKey(b); if (ka && ka === kb) return ka === 'face' ? .3 : .4; const g = hallGap(a.sz, b.sz); return ka || kb ? Math.max(g, 1.2) : g; };
-function hallHang(faceList, items) {
-  const fill = faceList.map(f => ({ f, its: [], used: 0 }));
-  let fi = 0; const left = [];
-  for (const it of items) {
-    if (it.brk && fi < fill.length && fill[fi].its.length) fi++;   // 구역이 바뀌면 다음 벽에서 시작(POV는 서쪽 벽 한 벽에, 전문가 자문 2-A)
-    while (fi < fill.length) {
-      const F = fill[fi], last = F.its[F.its.length - 1], need = (last ? hallGapIt(last, it) : 0) + it.sz[0] + HALL_CAPW;
-      if (F.used + need <= F.f.len - .3 || (!F.its.length && it.sz[0] + HALL_CAPW <= F.f.len)) { F.its.push(it); F.used += need; break; }
-      fi++;
-    }
-    if (fi >= fill.length) left.push(it);
-  }
-  for (const F of fill) {
-    if (!F.its.length) continue;
-    const seq = F.f.rev ? [...F.its].reverse() : F.its;
-    let a = Math.max(.15, F.f.end ? F.f.len - F.used : (F.f.len - F.used) / 2);
-    seq.forEach((it, i) => {
-      if (i) a += hallGapIt(seq[i - 1], it);
-      const at = (c) => [F.f.o[0] + F.f.d[0] * c, F.f.o[1] + F.f.d[1] * c], [dx, dz] = F.f.d, [nx, nz] = F.f.n;
-      if (it.grp) {   // 짝: [왼쪽 캡션][작품 A] 12 cm [작품 B][오른쪽 캡션]
-        const [A, B] = it.grp, cc = A.sz[0] / 2 + .06 + (CAP_W - .08) * HALL_CS / 2;
-        let c = a + HALL_CAPW + A.sz[0] / 2, [x, z] = at(c);
-        putWork(A.w, A.sz[0], A.sz[1], x, Math.max(HANG_CY, .3 + A.sz[1] / 2), z, F.f.n, F.f.d, false, F.f.name, [x - dx * cc + nx * .01, z - dz * cc + nz * .01, null, true]);
-        c += A.sz[0] / 2 + PAIR_GAP + B.sz[0] / 2; [x, z] = at(c);
-        putWork(B.w, B.sz[0], B.sz[1], x, Math.max(HANG_CY, .3 + B.sz[1] / 2), z, F.f.n, F.f.d, false, F.f.name);
-        a += it.sz[0] + HALL_CAPW; return;
-      }
-      const [ww, hh] = it.sz, c = a + ww / 2, cy = Math.max(HANG_CY, .3 + hh / 2), [x, z] = at(c);
-      putWork(it.w, ww, hh, x, cy, z, F.f.n, F.f.d, false, F.f.name);
-      a += ww + HALL_CAPW;
-    });
-  }
-  return left;
-}
-interior('law', [[C1.x0, C1.x1, C1.z0 - .2, C1.z1 + .3], [R1.x0, R1.x1, R1.z0, R1.z1], [HALL_DOOR.x0, HALL_DOOR.x1, R1.z0 - .35, R1.z0 + .1]], [R1.x0 - .25, R1.x1 + .25, R1.z0 - .25, C1.z1 - .05, R1.h + .3], () => {
+interior('law', [[V1.x0, V1.x1, V1.z0, V1.z1], [V1_IN[0], V1_IN[1], V1.z1 - .2, V1.z1 + .3]], [V1.x0 - .25, V1.x1 + .15, V1.z0 - .25, V1.z1 - .05, V1.h + .3], () => {   // 동쪽 테두리는 중정(-10.4)에 닿지 않게(닿으면 1관 안에서 중정 바닥을 숨긴다)
   const W = M.white.clone(), T2 = [2.4, 2.4];
-  W.color.setScalar(.87);   // 벽을 13% 낮춰 빛 웅덩이가 살게(작가님 결정 2026-11-25, 자문 1-A)
+  W.color.setScalar(.9);   // 흰 벽(지금 가상 작품관처럼 밝게, 작가님 2026-11-27). 빛 웅덩이가 살 만큼만 낮춤
+  if (LOOK === 'a') { W.color.setScalar(.84); lookWallAO(W, .72, .8, 'a'); }
+  if (LOOK === 'b') { W.color.setScalar(.92); lookWallAO(W, .85, .97, 'b'); }
+  if (LOOK === 'c') { W.color.set(0x2a2724); W.map = null; lookWallAO(W, .7, .85, 'c'); }
   const wall = (x0, x1, y0, y1, z0, z1, col = true) => { const m = boxMM(x0, x1, y0, y1, z0, z1, W, T2); blockers.push(m); if (col) solid(x0, x1, z0, z1); return m; };
-  // 바닥(작가소개 방과 같은 돌 타일)과 한지 천장
-  ground(R1.x0, R1.x1, R1.z0, R1.z1, .04, M.stone, 2.4); ground(C1.x0, C1.x1, C1.z0, C1.z1 + .15, .04, M.stone, 2.4);
-  ground(HALL_DOOR.x0, HALL_DOOR.x1, R1.z0 - .2, R1.z0, .04, M.stone, 2.4);
-  ceiling(R1.x0, R1.x1, R1.z0, R1.z1, R1.h, M.hanjiCeil, 1.8);
-  // 둘레 벽(두께 .2, 바깥쪽으로)
-  wall(R1.x0 - .2, R1.x0, 0, R1.h, R1.z0 - .2, R1.z1 + .2);
-  wall(R1.x1, R1.x1 + .2, 0, R1.h, R1.z0 - .2, R1.z1 + .2);
-  wall(R1.x0, HALL_DOOR.x0, 0, R1.h, R1.z0 - .2, R1.z0); wall(HALL_DOOR.x1, R1.x1, 0, R1.h, R1.z0 - .2, R1.z0); wall(HALL_DOOR.x0, HALL_DOOR.x1, HALL_DOOR.h, R1.h, R1.z0 - .2, R1.z0, false);
-  const o0 = DOORX - 1.2, o1 = DOORX + 1.2;   // 입구(작가소개에서 오는 통로)
-  wall(R1.x0, o0, 0, R1.h, R1.z1, R1.z1 + .2); wall(o1, R1.x1, 0, R1.h, R1.z1, R1.z1 + .2); wall(o0, o1, 2.4, R1.h, R1.z1, R1.z1 + .2, false);
-  // 통로: 흰 벽, 흰 천장 가운데 한지 광천장 60 cm 띠
-  wall(C1.x0 - .15, C1.x0, 0, C1.h, C1.z0 + .2, C1.z1); wall(C1.x1, C1.x1 + .15, 0, C1.h, C1.z0 + .2, C1.z1);
-  boxMM(C1.x0 - .15, C1.x1 + .15, C1.h, C1.h + .1, C1.z0 + .2, C1.z1, W);
-  ceiling(DOORX - .3, DOORX + .3, C1.z0 + .2, C1.z1, C1.h - .005, M.hanjiCeil, .6);
-  boxMM(DOORX - 1.25, DOORX + 1.25, C1.h, 3.1, 9.25, 9.55, M.plaster);   // 작가소개 문 위
-  // 가운데 벽(천장까지): 방을 ㄷ자로
-  wall(CORE[0], CORE[1], 0, R1.h, CORE[2], CORE[3]);
-  // 빛: 큰 공간을 고르게(천장 아래 3 × 2), 통로는 한지 띠 아래
-  for (let x = R1.x0 + 3; x < R1.x1 - 1; x += 5.5) for (const z of [-2.6, 3.4]) { const l = new THREE.PointLight(0xfff6ea, 4.2, 9, 1.2); l.position.set(x, R1.h - .4, z); scene.add(l); }
-  const lc = new THREE.PointLight(0xfff3df, 2.2, 6, 1.4); lc.position.set(DOORX, C1.h - .3, (C1.z0 + C1.z1) / 2); scene.add(lc);
-  // 바닥 화살표는 뺐다(작가님 2026-11-26)
-  // 걸기
-  const all = hangable.map(w => ({ w, sz: parseSize(w.size).map(v => v / 100 * SCALE) }));
-  const first = all.find(it => it.w.id === FIRST_WORK);
-  const byZone = {}; const loose = [];
-  for (const it of all) { if (it === first) continue; const z = hallZoneOf(it.w); if (z) (byZone[z] = byZone[z] || []).push(it); else loose.push(it); }
-  const seq = first ? [first] : [];
-  for (const z of ZONES) {
-    const part = pairUp((byZone[z] || []).sort((a, b) => zoneRank(a.w, z) - zoneRank(b.w, z) || a.w.id.localeCompare(b.w.id)));
-    if (part.length && ['z2', 'z3', 'z4'].includes(z)) part[0].brk = true;   // ② 남쪽 벽, ③ POV 서쪽 벽, ④ 북쪽 벽부터
-    const face = part.find(it => grpKey(it) === 'face'); if (face) face.brk = true;   // 초상권·퍼블리시티권: 출구 옆 동쪽 벽(전문가 자문 5-A)
-    seq.push(...part);
+  const FL = LOOK ? lookFloor[LOOK]() : M.stone, FT = LOOK === 'a' ? 4 : LOOK === 'b' ? 2 : 2.4;
+  ground(V1.x0, V1.x1, V1.z0, V1.z1, .04, FL, FT);
+  ground(V1_IN[0], V1_IN[1], V1.z1 - .05, V1.z1 + .3, .04, FL, FT);
+  const CEIL = LOOK === 'a' ? new THREE.MeshBasicMaterial({ color: 0x2f2d2b })   // 빛을 안 받는 짙은 천장(점광이 천장에 얼룩을 만들지 않게)
+    : LOOK === 'b' ? new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: canvasTex(512, 512, (g, w, h) => {   // 빛나는 간유리 천장, 3 m 칸
+      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .7); gr.addColorStop(0, '#fffdf8'); gr.addColorStop(1, '#eeeae2'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#b9b4aa'; g.fillRect(0, 0, w, 3); g.fillRect(0, 0, 3, h); }, [1, 1]) })
+    : LOOK === 'c' ? new THREE.MeshBasicMaterial({ color: 0x1f1d1b }) : W;
+  if (LOOK === 'b') { const c = boxMM(V1.x0 - .2, V1.x1 + .2, V1.h, V1.h + .1, V1.z0 - .2, V1.z1, CEIL, [3, 3]); }   // 간유리 천장: 3 m 칸
+  else boxMM(V1.x0 - .2, V1.x1 + .2, V1.h, V1.h + .1, V1.z0 - .2, V1.z1, CEIL);   // 천장
+  if (LOOK) {   // 벽 밑 바닥 그늘(굽기 전 임시)
+    const sh = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, [1, 1], false);
+    const shM = new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false, opacity: LOOK === 'c' ? .5 : .32, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const strip = (cx, cz, len, ry) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(len, .55), shM); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; g.add(m); g.position.set(cx, .043, cz); g.rotation.y = ry; scene.add(g); };
+    const cx = (V1.x0 + V1.x1) / 2, cz = (V1.z0 + V1.z1) / 2, SWz = V1.z1 - .2;
+    strip(cx, V1.z0 + .275, V1.x1 - V1.x0, 0); strip(cx, SWz - .275, V1.x1 - V1.x0, Math.PI);
+    strip(V1.x0 + .275, cz, V1.z1 - V1.z0, Math.PI / 2); strip(V1.x1 - .275, cz, V1.z1 - V1.z0, -Math.PI / 2);
   }
-  const over = hallHang(ROUTE, seq);
-  // 넘친 작품·구역 모를 작품 → 여유 벽 → 덧 섬 벽. 그래도 남으면 경고만(빠지지 않게 덧 섬을 더 세울 자리)
-  let rest = hallHang(SPARE, [...over, ...loose]);
-  for (const [x0, x1, z0, z1] of EXTRA_ISL) {
-    if (!rest.length) break;
-    wall(x0, x1, 0, 2.8, z0, z1);
-    rest = hallHang([HF('덧 섬 남면', [x0, z1 + .01], [0, 1], x1 - x0), HF('덧 섬 북면', [x1, z0 - .01], [0, -1], x1 - x0)], rest);
+  if (LOOK === 'a') {   // 천장 트랙 두 줄(벽에서 1.6 m) + 작품 쪽으로 기운 조명 머리
+    const blk = std({ color: 0x141414, roughness: .5 }), y = V1.h - .02;
+    for (const z of [V1.z0 + 1.6, V1.z1 - .2 - 1.6]) { boxMM(V1.x0 + .6, V1.x1 - .6, y - .035, y, z - .02, z + .02, blk);
+      for (let x = V1.x0 + 1.2; x < V1.x1 - 1; x += 1.6) { const hd = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .16, 16), blk); hd.position.set(x, y - .13, z + (z < 0 ? -.03 : .03)); hd.rotation.x = z < (V1.z0 + V1.z1) / 2 ? .5 : -.5; scene.add(hd); } }
+    for (const x of [V1.x0 + 1.6, V1.x1 - 1.6]) boxMM(x - .02, x + .02, y - .035, y, V1.z0 + 2.2, V1.z1 - 2.4, blk);
   }
-  if (rest.length) console.warn('작품관 자리 모자람:', rest.map(it => it.w.id));
-  HALL_LEFT.push(...rest.flatMap(it => it.grp || [it]));
+  if (LOOK === 'c') {   // 걸레받이 자개 띠
+    const nb = M.nacre, t = .012, y0 = .1, y1 = .118, SWz = V1.z1 - .2 - .006;
+    boxMM(V1.x0, V1.x1, y0, y1, V1.z0, V1.z0 + t, nb); boxMM(V1.x0, V1.x0 + t, y0, y1, V1.z0, SWz, nb); boxMM(V1.x1 - t, V1.x1, y0, y1, V1.z0, SWz, nb);
+    boxMM(V1.x0, V1_IN[0], y0, y1, SWz - t, SWz, nb); boxMM(V1_IN[1], V1_OUT[0], y0, y1, SWz - t, SWz, nb);
+  }
+  if (LOOK === 'a') POOL_M['작품'] = new THREE.MeshBasicMaterial({ map: canvasTex(256, 256, (g, w, h) => {   // 트랙 조명이 벽에 그리는 빛(위가 또렷한 타원)
+    const gr = g.createRadialGradient(w / 2, h * .42, 0, w / 2, h * .5, w * .52); gr.addColorStop(0, 'rgba(255,236,206,.95)'); gr.addColorStop(.55, 'rgba(255,234,204,.75)'); gr.addColorStop(.85, 'rgba(255,232,200,.18)'); gr.addColorStop(1, 'rgba(255,232,200,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  if (LOOK === 'b') POOL_M['작품'] = poolMat(.45);
+  // 벽 1(서) · 벽 2(북) · 벽 3(동, 실제 문 자리까지 막음)
+  wall(V1.x0 - .2, V1.x0, 0, V1.h, V1.z0 - .2, V1.z1);
+  wall(V1.x0 - .2, V1.x1 + .2, 0, V1.h, V1.z0 - .2, V1.z0);
+  wall(V1.x1, V1.x1 + .2, 0, V1.h, V1.z0 - .2, V1.z1);
+  // 입구 쪽 벽(남쪽): 처음엔 실제처럼 통창이었으나 지금 갤러리 분위기에 맞게 흰 벽으로(작가님 2026-11-27).
+  // 입구 = 작가소개 북쪽 문과 같은 자리(놋쇠 문틀, 열림). 출구 = 동쪽 끝(실제 남서 유리문 자리), 다른 관과 같은 짙은 나무 문틀 + 놋쇠 테 간유리 두 짝. 2관을 지을 때까지 닫힘
+  const DH = 2.55, DHI = 2.6;   // 입구는 작가소개 문(폭 2.5 · 높이 2.6)과 똑같이: 두 벽이 붙은 한 통로로 보이게(작가님 2026-11-27 '벽 정리')
+  wall(V1.x0 - .2, V1_IN[0], 0, V1.h, V1.z1 - .2, V1.z1);
+  wall(V1_IN[1], V1_OUT[0], 0, V1.h, V1.z1 - .2, V1.z1);
+  wall(V1_OUT[1], V1.x1 + .2, 0, V1.h, V1.z1 - .2, V1.z1);
+  wall(V1_IN[0], V1_IN[1], DHI, V1.h, V1.z1 - .2, V1.z1, false);
+  wall(V1_OUT[0], V1_OUT[1], DH, V1.h, V1.z1 - .2, V1.z1, false);
+  // 입구 통로 안쪽 면(작가님 2026-11-27 '아직도 두 겹'): 작가소개 벽과 1관 벽 두 겹의 문 안쪽 면을 한 장으로 덮어 하나의 문으로 보이게. 놋쇠 선은 뺐다
+  { const a = V1_IN[0], b = V1_IN[1], zA = V1.z1 - .2 - .01, zB = 9.4 + .17, lin = new THREE.MeshBasicMaterial({ color: 0xe4e1db, toneMapped: false });
+    boxMM(a, a + .012, 0, DHI, zA, zB, lin); boxMM(b - .012, b, 0, DHI, zA, zB, lin); boxMM(a, b, DHI - .012, DHI, zA, zB, lin); }
+  { const a = V1_OUT[0], b = V1_OUT[1], f = .08, zi = V1.z1 - .2, wd = M.wood;   // 출구: 짙은 나무 문틀(열린 문). 문 너머로 2관이 보이고, 지나가면 2관 입구로 이어진다(아래 portal)
+    boxMM(a - f, a, 0, DH + f, zi - .04, zi + .02, wd); boxMM(b, b + f, 0, DH + f, zi - .04, zi + .02, wd); boxMM(a - f, b + f, DH, DH + f, zi - .04, zi + .02, wd); }
+  // 2관 문 잠금은 뺐다(작가님 2026-12-01 '방명록 안 적어도 시크릿관에 그냥 들어가게'). 방명록은 문 왼쪽 책상을 누르면 쓴다
+  // 빛: 방 전체를 고르게 밝게(3줄 × 2줄)
+  // 가볍게(작가님 2026-11-27 A): 빛 12개(4 × 3) → 3개(한 줄). 빛 하나하나를 모든 벽·바닥이 늘 계산해서 갤러리 전체가 무거웠다
+  for (let i = 0; i < 3; i++) { const x = V1.x0 + 3.2 + (V1.x1 - V1.x0 - 6.4) * i / 2, z = (V1.z0 + V1.z1) / 2; const l = new THREE.PointLight(LOOK === 'a' ? 0xffdcb4 : LOOK === 'b' ? 0xffefdc : LOOK === 'c' ? 0xffd6a8 : 0xfff6ea, LOOK === 'a' ? 7 : LOOK === 'c' ? 2.5 : HALL1_LI, 16, 1.2); l.position.set(x, V1.h - .4, z); scene.add(l); }
+  // 서문(A2) · 작가소개(A4): 작가님이 주신 판 그대로(2026-11-27). 누르면 같은 글이 창으로 뜬다
+  const at = (F, f) => [F.o[0] + F.d[0] * F.len * f, F.o[1] + F.d[1] * F.len * f];
+  // 판은 그림 그대로 건다(cutout은 아래 끝이 기준이라 가운데 높이에서 반만큼 내린다)
+  // 자리(작가님 2026-11-27): 벽 1이 좁아 입구 쪽 벽(남쪽), 방명록 책상 옆으로 옮김. 문 쪽부터 책상 → 서문 → 작가소개 → 모서리 → 벽 1
+  const SW = V1.z1 - .2 - .006;   // 입구 쪽 벽 방 쪽 면
+  const PG = .74, DL = V1_IN[0] - 1.1 - .55;   // 책상 → 서문 → 작가소개 사이 틈(방을 서쪽으로 옮긴 뒤에도 전과 같게, 책상 왼쪽 끝 DL에서 잰다)
+  { const x = P_IX, z = SW, PH = .594 * SCALE * PK, yc = HANG_CY + .12 + P_YK;
+    const p = cutout('img/hall1-intro.webp', PH, { alpha: false }); place(p, x, yc - PH / 2, z, 0, -1);
+    pickable(p, { kind: '서문', title: V1_INTRO.title, body: [V1_INTRO.head, ...V1_INTRO.body, '— ' + V1_INTRO.sign, '비평', V1_INTRO.quote + ' — ' + V1_INTRO.critic].join('\n\n') }); }
+  { const x = P_BX, z = SW, PH = .297 * SCALE * PK, yc = HANG_CY + .05 + P_YK, B = V1_BIO;
+    const p = cutout('img/hall1-bio.webp', PH, { alpha: false }); place(p, x, yc - PH / 2, z, 0, -1);
+    pickable(p, { kind: '작가소개', title: `${B.name} · ${B.en}`, meta: B.role, body: [B.lead, ...B.intro].join('\n\n'),
+      ex: [...B.left, ...B.right].flatMap(([h, rows]) => rows.map(r => Array.isArray(r) ? `${r[0]} ${r[1]}` : r)), exTitle: 'CV', links: [[`${SITE}/cv/`, 'CV 페이지']] }); }
+  // 방명록 책상(작가님 2026-11-27): 펼친 책 + 펜, 벽에 '방명록' 작은 판. 누르면 쓰는 창(guestbook.js)
+  //   자리: 2관(시크릿관) 문 왼쪽, 입구 쪽 벽(작가님 2026-11-27 '2관 입구 쪽으로'). 문 잠금은 2026-12-01에 뺐다
+  { const cx = V1_OUT[0] - .35 - .55 - .3, zb = V1.z1 - .2, DW = 1.1, DD = .5, DHt = .78, z0 = zb - DD;
+    const wood = std({ color: 0xb08a62, roughness: .55 });
+    boxMM(cx - DW / 2, cx + DW / 2, DHt - .04, DHt, z0, zb, wood);
+    for (const sx of [-1, 1]) boxMM(cx + sx * (DW / 2 - .05) - .02, cx + sx * (DW / 2 - .05) + .02, 0, DHt - .04, z0 + .04, zb - .04, wood);
+    solid(cx - DW / 2, cx + DW / 2, z0, zb);
+    const book = panel(.56, .36, (g, W, H) => {
+      g.fillStyle = '#5a3b2a'; g.fillRect(0, 0, W, H);
+      for (const [x0, x1] of [[W * .02, W * .495], [W * .505, W * .98]]) { g.fillStyle = '#fbf8f1'; g.fillRect(x0, H * .04, x1 - x0, H * .92); g.strokeStyle = 'rgba(120,110,95,.28)'; g.lineWidth = H * .006;
+        for (let i = 1; i < 9; i++) { const y = H * (.12 + i * .09); g.beginPath(); g.moveTo(x0 + W * .03, y); g.lineTo(x1 - W * .03, y); g.stroke(); } }
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(W * .495, H * .04, W * .01, H * .92);
+    }, { ppm: 900 });
+    book.rotation.x = -Math.PI / 2; book.rotation.z = .06; book.position.set(cx - .08, DHt + .004, z0 + .26); scene.add(book);
+    const pen = boxMM(0, .15, 0, .012, -.006, .006, std({ color: 0x1b1b1f, roughness: .4 })); pen.position.set(cx + .27, DHt + .002, z0 + .2); pen.rotation.y = .5;
+    // 시크릿관 안내 · '방명록': 판 대신 벽에 바로 쓴 레터링(작가님 2026-11-27 '시트지 말고 레터링처럼 고급스럽게'). 문장은 작가님 문장 그대로
+    //   먹빛 글씨(작가님 2026-11-27 A, 놋쇠빛 샘플은 지움)
+    const INK_H = '#2a2622', INK_S = '#6b635a';
+    //   방명록을 남겨야 들어간다는 아랫줄은 문 잠금과 함께 뺐다(작가님 2026-12-01). 윗줄은 그대로
+    const H1 = ['이 곳은 컬렉팅된 작품이 모여있는', '시크릿관입니다.'];
+    const NW = 1.7, NHt = .62, note = letters(NW, NHt, (g, W, H) => { const u = H / NHt; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      font(g, .082 * u, 400, FONT_K, INK_H); H1.forEach((t, k) => g.fillText(t, W / 2, (.1 + k * .125) * u));
+      g.fillStyle = INK_H; g.fillRect(W / 2 - .09 * u, .3 * u, .18 * u, Math.max(1, .0025 * u)); }, 700);
+    place(note, cx, 1.9, zb - .006, 0, -1);
+    const sign = letters(.8, .14, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; font(g, H * .5, 400, FONT_K, INK_H); g.fillText('익명 방명록', W / 2, H * .55); });
+    place(sign, cx, 1.16, zb - .006, 0, -1);
+    const info = { gb: true, title: '익명 방명록' };
+    for (const o of [book, sign, note]) pickable(o, info);
+    HALL_GB.push(cx, z0 - .9); }
+  // 바닥 화살표(작가님 2026-11-27): 입구로 들어오면 서문부터 보게 왼쪽(서쪽, 조금 남쪽으로)을 가리킨다
+  { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(.6, .6), arrowM); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; g.add(m); g.position.set(DOORX - .5, .046, V1.z1 - 2.0); g.rotation.y = Math.PI / 2 + .45; scene.add(g); }   // 다른 바닥 화살표는 모두 꺼 두었으니(2026-11-26) 이것만 따로 그린다
+  // 작품
+  const byId = Object.fromEntries(hangable.map(w => [w.id, w]));
+  for (const [F, list] of V1_HANG) for (const [id, f, cap] of list) {
+    const w = byId[id]; if (!w) { HALL_LEFT.push(id); continue; }
+    const [ww, hh] = parseSize(w.size).map(v => v / 100 * SCALE), [x, z] = at(F, f), [nx, nz] = F.n, [dx, dz] = F.d, cy = Math.max(HANG_CY, .3 + hh / 2);
+    const cw = (CAP_W - .08) * HALL_CS;
+    const capAt = cap === 'L' ? [x - dx * (ww / 2 + .06 + cw / 2) + nx * .01, z - dz * (ww / 2 + .06 + cw / 2) + nz * .01, null, true]
+      : cap === 'B' ? [x + nx * .01, z + nz * .01, cy - hh / 2 - .05 - CAP_H * HALL_CS / 2]
+      : F === WALL3 ? [x + dx * (ww / 2 - cw / 2) + nx * .01, z + dz * (ww / 2 - cw / 2) + nz * .01, cy - hh / 2 - .035 - CAP_H * HALL_CS / 2, true, true]   // 벽 3(작은 작품이 촘촘한 줄): 캡션을 작품 아래, 오른쪽 끝 맞춤(작가님 2026-12-01 가 샘플 '이대로 바꿔'. 옆에 두면 다음 작품에 겹쳤다)
+      : undefined;
+    putWork(w, ww, hh, x, cy, z, F.n, F.d, LOOK === 'c', F.name, capAt);   // 다(어두운 벽): 밝은 글자 캡션
+  }
+  if (HALL_LEFT.length) console.warn('1관: 자료에 없는 작품', HALL_LEFT);
+  if (false) window.__hallWP = workPlaced.map(p => ({ id: p.w.id, at: p.at }));   // 시안 화면 찍기용(고르면 지운다)
+  // 벽 3 왼쪽 끝(벽 2 모서리에서 약 1.4 m 띄움, 작가님 2026-11-27): 주름 종이 전시대 위 아트토이 + 그 위 작품 HD-2026-012 「성명표시권」
+  //   (작가님 2026-12-01: 명판이던 ⓒ신해달 판이 성명표시권 작품. 작가 소장이라 파란 스티커. 전시대와 아트토이는 그대로)
+  { const [x, z] = at(WALL3, .17), px = x - .3, PH = 1.05, PW = .42;
+    const pleat = canvasTex(256, 64, (g, w, h) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#efe9dc' : '#ddd5c4'; g.fillRect(i * w / 16, 0, w / 16, h); } }, [1, 1]);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(PW / 2, PW / 2, PH - .04, 32, 1, true), new THREE.MeshStandardMaterial({ map: pleat, roughness: .9, side: THREE.DoubleSide }));
+    col.position.set(px, (PH - .04) / 2, z); scene.add(col);
+    boxMM(px - PW / 2 - .03, px + PW / 2 + .03, PH - .04, PH, z - PW / 2 - .03, z + PW / 2 + .03, M.white);
+    solid(px - PW / 2, px + PW / 2, z - PW / 2, z + PW / 2);
+    const D = DETAIL[TOY_ID] || {}, toyW = WORKS_INDEX.find(isToy), toyNo = toyW ? toyW.id : TOY_ID;
+    const tinfo = { kind: D.en, title: toyW ? toyW.title : '조개배달부 얼빵해달 2026 Limited Edition', meta: D.medium, img: toyW ? workImg(toyW) : 'img/toy-cutout.webp', id: toyNo,   /* 창에 홈페이지 작품 사진(작가님 2026-11-27) */ body: (D.body || []).join('\n\n'), ex: D.ex, links: [[`${SITE}/works/w/${toyNo}/`, '작품 페이지']], focus: { pos: [px - 1.4, z], look: [px, PH + .1, z] } };
+    // 앉은 둘: 지금은 사진 오려 낸 판(라운지와 같은 그림). 누워 배영하는 하나(발바닥 자개)는 3D 모델을 만들어 비교해 드린 뒤 넣는다
+    for (const dz of [-.12, .12]) { const fig = cutout('img/toy-cutout.webp', .15); place(fig, px, PH + .002, z + dz, -1, 0);   /* 전시대 윗면에 바로 앉게(작가님 2026-11-27, 전엔 7.5 cm 떠 있었다) */ pickable(fig, tinfo); }
+    pickable(col, tinfo);
+    // 성명표시권: 작가님이 준 사진 그대로(둘레 흰 여백만 잘라 냄), 자리·크기는 명판일 때와 같다. 크기·재료는 어드민에 아직 없어 캡션에는 작품명과 해만 쓴다
+    const PLW = .28 * SCALE, PLH = PLW * 447 / 1119, cy = HANG_CY + .25;
+    const plate = cutout('img/nameplate.webp', PLH);
+    place(plate, x - .006, cy - PLH / 2, z, -1, 0);
+    // 파란 스티커: 다른 작가 소장 작품과 같은 크기·자리(오른쪽 아래 모서리 바로 밑). 보는 사람의 오른쪽 = WALL3.d
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(.022, 28), new THREE.MeshBasicMaterial({ color: 0x2f5d9e, toneMapped: false }));
+    const [dx, dz] = WALL3.d, r1 = PLW / 2 - .028; place(dot, x - .008 + dx * r1, cy - PLH / 2 - .036, z + dz * r1, -1, 0);
+    const lb = letters(CAP_W - .08, CAP_H, (g, W, H) => { g.textAlign = 'left';
+      font(g, H * .078, 400, FONT_B, '#3b342d'); g.fillText('2026', 0, H * .97);
+      font(g, H * .13, 700, FONT_B, INK); g.fillText('성명표시권', 0, H * .97 - H * .078 * 1.32 - H * .01); }, 520);
+    const CS = .72, cw = (CAP_W - .08) * CS; lb.scale.setScalar(CS);
+    const r2 = PLW / 2 + .06 + cw / 2; place(lb, x - .01 + dx * r2, cy - PLH / 2 + CAP_H * CS / 2, z + dz * r2, -1, 0);
+    const info = { kind: 'HD-2026-012', title: '성명표시권', meta: '2026', img: 'img/nameplate.webp', id: 'HD-2026-012', focus: { pos: [x - 2.4, z], look: [x, cy, z] } };
+    pickable(plate, info); pickable(lb, info); }
+}, [DOORX, 9.3, 11]);   // 작가소개에서 문 너머로 1관이 보이게(2관과 이어 붙인 장면이라 이웃이 아니면 숨는다)
+
+/* ── 2관 · 시크릿(작가님 결정 2026-11-27) ──
+   이미 컬렉팅된 작품만 모은 어두운 방. 작품마다 핀 조명, 소개·설명 글 없음(빨간 스티커로 안다). 1관 출구를 지나면 2관 입구(남쪽 벽 동쪽 끝)로 이어지고,
+   북쪽 벽 문(예전 작품관 출구 자리 HALL_DOOR)으로 나가면 어두운 전실 → 중정.
+   차례: 들어와서 왼쪽(서쪽)으로 남쪽 벽 POV 출근 → 퇴근 → 업무 중, 서쪽 벽 대기권 → 우주조약, 북쪽 벽 N차적 저작물A → nn차적 저작물a → 권리누적 → 헌법 제10조 → 효력발생 : 하트 → 초상권 → 퍼블리시티권 → 출구.
+   걸지 않음: POV : 유급휴일(작가님). 화면 이름은 '시크릿관'(작가님 2026-11-28: '2관'이라 쓰지 않음) */
+// 서쪽으로 1.5 m 옮김(2026-11-27, 1관과 같은 까닭): 동쪽 끝(-9.6)이 중정(-10.4부터)에 겹쳐, 2관·전실 근처에서 중정 바닥이 숨겨져 검게 보였다. 북쪽 출구(HALL_DOOR)는 그대로
+const H2_DX = -1.5;   // 1.3 m 옮긴 뒤 20 cm 더(작가님 2026-11-27 A): 전실 벽 끝(-11.05)이 동쪽 벽 안에 들어가 동북 모서리 기둥이 필요 없다
+const H2 = { x0: -18.0 + H2_DX, x1: -9.6 + H2_DX, z0: R1.z0, z1: -.6, h: 3.4 };   // 8.4 × 5.0 m로 줄임(작가님 2026-11-27: 작품이 작아 방이 비어 보였다). 북쪽 출구 · 남쪽 입구 자리는 그대로   // 안쪽 면. 북쪽 면 = 예전 작품관 북쪽 벽(전실 문이 그대로 맞는다)
+const H2_IN = [-11.45 + H2_DX, -9.95 + H2_DX];   // 입구(1관 출구에서 이어짐)
+// 1관에서 컬렉팅된 작품(대기권 · 효력발생 : 하트 · 초상권 · 퍼블리시티권)은 시크릿관에도 한 번 더 건다(작가님 2026-11-28). 작품 목록·찾아가기는 1관 자리 그대로
+const H2_AGAIN = new Set(['HD-2026-014', 'HD-2026-028', 'HD-2026-029', 'HD-2026-030']);   // 초상권 더함(작가님 2026-11-28 '초상권도 팔렸어')
+const H2_HANG = [
+  [{ name: '작품관 · 시크릿관 남쪽 벽', n: [0, -1], z: H2.z1 }, [['HD-2026-006', -12.95 + H2_DX], ['HD-2026-007', -14.52 + H2_DX], ['HD-2026-003', -16.34 + H2_DX]]],
+  [{ name: '작품관 · 시크릿관 서쪽 벽', n: [1, 0], x: H2.x0 }, [['HD-2026-014', -1.95], ['HD-2026-004', -3.85]]],   // 두 점이 너무 붙어 보여 벽 5 m에 고르게 벌림(작가님 2026-12-01, 전엔 -2.598 · -3.602)   // 보는 쪽에서 왼쪽부터 대기권 → 우주조약
+  [{ name: '작품관 · 시크릿관 북쪽 벽', n: [0, 1], z: H2.z0 }, [['HD-2026-002', -17.13 + H2_DX], ['HD-2025-004', -16.378 + H2_DX], ['HD-2025-001', -15.719 + H2_DX], ['HD-2026-005', -14.933 + H2_DX], ['HD-2026-028', -14.095 + H2_DX], ['HD-2026-029', -13.33 + H2_DX], ['HD-2026-030', -12.565 + H2_DX]]],   // 작품 사이(가장자리끼리)를 모두 같게(작가님 2026-11-28 '간격 정리')
+];
+interior('hall2', [[H2.x0, H2.x1, H2.z0, H2.z1], [H2_IN[0], H2_IN[1], H2.z1 - .1, H2.z1 + .1], [HALL_DOOR.x0, HALL_DOOR.x1, H2.z0 - .35, H2.z0 + .1]],
+  [H2.x0 - .25, H2.x1 + .25, H2.z0 - .25, H2.z1 + .25, H2.h + .3], () => {
+  const dark = new THREE.MeshBasicMaterial({ color: 0x1d1b21 }), T = .2;   // 벽은 빛과 상관없이 같은 짙은 색(전실과 같은 방식), 작품 둘레만 빛 번짐 판으로 밝다
+  const wall = (x0, x1, y0, y1, z0, z1, col = true) => { const m = boxMM(x0, x1, y0, y1, z0, z1, dark); blockers.push(m); if (col) solid(x0, x1, z0, z1); return m; };
+  ground(H2.x0, H2.x1, H2.z0, H2.z1, .04, std({ color: 0x0d0c0f, roughness: .7 }), 2.4);
+  ground(HALL_DOOR.x0, HALL_DOOR.x1, H2.z0 - .2, H2.z0, .04, std({ color: 0x0d0c0f, roughness: .7 }), 2.4);
+  boxMM(H2.x0 - T, H2.x1 + T, H2.h, H2.h + .1, H2.z0 - T, H2.z1 + T, dark);
+  wall(H2.x0 - T, H2.x0, 0, H2.h, H2.z0 - T, H2.z1 + T);
+  wall(H2.x1, H2.x1 + T, 0, H2.h, H2.z0 - T, H2.z1 + T);
+  wall(H2.x0, HALL_DOOR.x0, 0, H2.h, H2.z0 - T, H2.z0); wall(HALL_DOOR.x1, H2.x1, 0, H2.h, H2.z0 - T, H2.z0); wall(HALL_DOOR.x0, HALL_DOOR.x1, 2.6, H2.h, H2.z0 - T, H2.z0, false);
+  wall(H2.x0, H2_IN[0], 0, H2.h, H2.z1, H2.z1 + T); wall(H2_IN[1], H2.x1, 0, H2.h, H2.z1, H2.z1 + T); wall(H2_IN[0], H2_IN[1], 2.55, H2.h, H2.z1, H2.z1 + T, false);
+  // (예전 동북 모서리 기둥: 방을 서쪽으로 옮겨 전실 벽이 동쪽 벽 안에 들어가서 뺐다)   // 동북 모서리: 중정 문틀이 방 안으로 들어오는 자리를 어두운 벽으로 덮는다
+  { const a = H2_IN[0], b = H2_IN[1], f = .08, zi = H2.z1 + .02;   // 입구 문틀: 1관 출구와 같은 나무 문틀
+    boxMM(a - f, a, 0, 2.55 + f, zi - .07, zi, M.wood); boxMM(b, b + f, 0, 2.55 + f, zi - .07, zi, M.wood); boxMM(a - f, b + f, 2.55, 2.55 + f, zi - .07, zi, M.wood); }
+  // 바닥에 내려앉는 빛(작품 앞 둥근 자국)
+  const floorGlow = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,238,210,.5)'); gr.addColorStop(1, 'rgba(255,238,210,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  const glowM = new THREE.MeshBasicMaterial({ map: floorGlow, transparent: true, depthWrite: false, toneMapped: false, opacity: .55 });
+  const byId = Object.fromEntries(hangable.map(w => [w.id, w]));
+  for (const F of H2_HANG.map(h => h[0])) F.lit = [];
+  for (const [F, list] of H2_HANG) for (const [id, c] of list) {
+    const w = byId[id]; if (!w) { HALL_LEFT.push(id); continue; }
+    const [ww, hh] = parseSize(w.size).map(v => v / 100 * SCALE), cy = Math.max(HANG_CY, .3 + hh / 2), [nx, nz] = F.n;
+    const x = F.x != null ? F.x + nx * .01 : c, z = F.z != null ? F.z + nz * .01 : c;
+    const keepF = H2_AGAIN.has(id) ? workFocus.get(id) : null;
+    putWork(w, ww, hh, x, cy, z, F.n, [nz, -nx], true, F.name);
+    if (keepF) { workFocus.set(id, keepF); workPlaced.pop(); }   // 한 번 더 건 것: 목록·찾아가기는 1관 자리
+    const r = Math.max(ww, hh) * .9 + .5, gl = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.6, r), glowM); gl.rotation.x = -Math.PI / 2; gl.rotation.z = Math.atan2(nx, nz); gl.position.set(x + nx * (r * .45), .05, z + nz * (r * .45)); scene.add(gl);
+    (F.lit = F.lit || []).push([x, cy, z, ww]);
+  }
+  // 조명: 작품마다 하나(8개)였던 것을 벽마다 하나(3개)로(작가님 2026-11-27 A '가볍게'). 벽 앞 천장에서 그 벽 작품 묶음 전체를 비춘다
+  for (const [F] of H2_HANG) { const L = F.lit; if (!L.length) continue; const [nx, nz] = F.n;
+    const xs = L.map(l => l[0]), zs = L.map(l => l[2]), x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2, cy = L.reduce((a, l) => a + l[1], 0) / L.length;
+    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + Math.max(...L.map(l => l[3])) + .6, out = 2.2, dist = Math.hypot(out, H2.h - cy);
+    const sp = new THREE.SpotLight(0xfff0dc, H2_SI * Math.max(1, span / 1.6), 9, Math.min(1.1, Math.atan(span / 2 / dist) + .08), .45, 1.2); sp.position.set(x + nx * out, H2.h - .05, z + nz * out); sp.target.position.set(x, cy, z); scene.add(sp, sp.target); }
 });
+// 1관 출구 ↔ 2관 입구: 문을 지나면 이어 붙고(portal), 문 너머로 서로 보인다(viewPortal)
+{ const oc = (V1_OUT[0] + V1_OUT[1]) / 2, ic = (H2_IN[0] + H2_IN[1]) / 2, w = V1_OUT[1] - V1_OUT[0];
+  portal([oc, V1.z1 - .45, Math.PI], [ic, H2.z1 - .25, 0], w, 'law', 'hall2');   // 1관 문 면 0.25 m 앞에서 넘어간다(작가소개 벽에 막혀 문 면까지는 못 간다)
+  linkInteriors('hall2', 'exit');
+  const o = viewPortal('law', 'hall2', [oc, V1.z1 - .2, Math.PI], [ic, H2.z1 - .5, 0], w - .02, 2.54, 0, { back: .01, fallback: 0x1d1b21 });
+  const i = viewPortal('hall2', 'law', [ic, H2.z1, Math.PI], [oc, V1.z1 - .7, 0], w - .02, 2.54, 0, { back: .01, fallback: 0xeeeeea });
+  INTERIORS.find(I => I.name === 'law').objs.push(o.hole); scene.add(o.hole); INTERIORS.find(I => I.name === 'hall2').objs.push(i.hole); scene.add(i.hole); }
+
+// 가볍게(작가님 2026-11-27 A): 화면 선명도 저절로 맞추기. 처음 몇 초(불러오기)는 빼고, 3초마다 한 장 그리는 시간을 재서
+//   느리면(가운데값 24 ms 넘음 = 초당 40장 아래) 한 단계(0.25)씩 덜 선명하게 그린다. 1.5(높은 화면)부터 0.75까지. 한번 내리면 다시 올리지 않는다
+{ let pr = Math.min(devicePixelRatio, 1.5), last = 0, buf = [], since = 0, trial = null, stop = false;
+  renderer.setPixelRatio(pr);
+  const tick = now => {
+    if (last && now - last < 250) buf.push(now - last);   // 탭을 숨겼다 돌아온 틈은 빼고
+    last = now;
+    if (now > 6000 && now - since > 3000 && buf.length > 30) {
+      const m = buf.slice().sort((a, b) => a - b)[buf.length >> 1]; buf = []; since = now;
+      // 절전 모드 폰(초당 30장으로 묶임)은 선명도를 낮춰도 빨라지지 않는다 → 한 단계 낮춘 뒤 나아지지 않으면 되돌리고 그만둔다(최적화 2026-11-27)
+      if (trial) { if (m > trial.m * .85) { pr = trial.pr; renderer.setPixelRatio(pr); resize(); stop = true; console.debug('선명도 되돌림(묶인 빠르기)', pr); } trial = null; }
+      else if (!stop && m > 24 && pr > .75) { trial = { pr, m }; pr = Math.max(.75, pr - .25); renderer.setPixelRatio(pr); resize(); console.debug('화면 선명도 낮춤', pr, m.toFixed(1) + 'ms'); }
+    } else if (now - since > 3000 && buf.length > 400) buf = [];
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick); }
+
+/* ── 작품관 → 중정 전실: 미러볼과 큰 온라인 개인전 포스터(작가님 2026-11-28 '이 공간에 미러볼이랑 전시포스터를 크게') ──
+   포스터는 그림 한 장(작가님 고름: 영상 샘플은 지움). 온라인 개인전 기간(11.30~12.06)에만 나온다.
+   전실 벽은 빛을 받지 않는 남색(MeshBasic)이라, 미러볼 빛 조각은 벽·천장·바닥 면 위에 얹는 밝은 점으로 그린다 */
+function discoRoom() {
+  const X0 = C5.ax0, X1 = -10.4, Z0 = C5.bz0, Z1 = C5.bz1, HH = C5.h;   // 전실 둘째 길 안쪽 면
+  // 큰 포스터: 전실 안쪽 끝 벽(서쪽, 작가님 2026-11-28 '안쪽벽'). 높이 2.3 m(바닥에서 45 cm)
+  const PH = 2.3, PW = PH * 1122 / 1402, PX = X0 + .012, PY = .45 + PH / 2, PZ = (Z0 + Z1) / 2;
+  const g = new THREE.Group();
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  const edge = new THREE.Mesh(new THREE.PlaneGeometry(PW + .06, PH + .06), new THREE.MeshBasicMaterial({ color: 0x0b0b10, toneMapped: false }));
+  face.position.z = .004; g.add(edge, face);
+  const tex = loader.load(SUN_POSTER); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso; face.material.map = tex;
+  g.userData.info = { kind: 'NOW ON VIEW · 온라인 개인전', title: (EXHIBITIONS.find(e => e.id === ONLINE_SHOW.id) || {}).title || '', meta: ONLINE_DATES + ' · shinhaedal.com', img: SUN_POSTER, links: [[SITE + '/', '홈페이지에서 보기']] };
+  pickable(g, g.userData.info);
+  place(g, PX, PY, PZ, 1, 0);
+  { const l = new THREE.PointLight(0xfff3e0, .9, 3.4, 1.6); l.position.set(PX + 1.0, 2.9, PZ); scene.add(l); }
+
+  // 미러볼: 전실 천장에서 늘어뜨림(포스터를 가리지 않게 가운데에서 조금 북쪽). 자개 빛(청록·연보라·분홍·은) 작은 판 조각
+  const BX = (X0 + X1) / 2 - .4, BY = HH - .7, BZ = Z0 + 1.05, BR = .24;
+  const tiles = canvasTex(512, 256, (c, W, H) => {
+    c.fillStyle = '#2a2a33'; c.fillRect(0, 0, W, H);
+    const cols = ['#cfe9ee', '#a9d8de', '#d9c9ef', '#efd3e4', '#e8eef2', '#b9c7e8', '#f4f1ea', '#9fd0c6'];
+    const nx = 48, ny = 24, w = W / nx, h = H / ny;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { c.fillStyle = cols[(Math.random() * cols.length) | 0]; c.globalAlpha = .75 + Math.random() * .25; c.fillRect(i * w + 1, j * h + 1, w - 2, h - 2); }
+    c.globalAlpha = 1;
+  });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 36, 18), new THREE.MeshStandardMaterial({ map: tiles, emissive: 0xffffff, emissiveMap: tiles, emissiveIntensity: .45, metalness: .55, roughness: .22, flatShading: true }));
+  ball.position.set(BX, BY, BZ); ball.userData.disco = true; scene.add(ball);
+  { const rod = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, HH - BY - BR), new THREE.MeshBasicMaterial({ color: 0x8b8f99 })); rod.position.set(BX, (HH + BY + BR) / 2, BZ); rod.userData.disco = true; scene.add(rod); }
+  { const l = new THREE.PointLight(0xffffff, 1.6, 2.2, 1.5); l.position.set(BX + .5, BY - .5, BZ + .6); scene.add(l); }   // 미러볼 판이 반짝이게
+
+  // 빛 조각: 볼에서 나가는 방향들을 볼과 함께 돌려, 닿는 면 위에 밝은 점을 얹는다
+  const N = 90, dirs = [];
+  for (let i = 0; i < N; i++) { const y = -1 + 2 * Math.random() * .85, r = Math.sqrt(1 - y * y), a = Math.random() * Math.PI * 2; dirs.push(new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a))); }
+  const dotT = canvasTex(64, 64, (c, W, H) => { const gr = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); });
+  const dots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dotT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .8 }), N);
+  const tint = [0xbff3f0, 0xe4d2ff, 0xffd6ea, 0xffffff, 0xcfe0ff];
+  for (let i = 0; i < N; i++) dots.setColorAt(i, new THREE.Color(tint[i % tint.length]));
+  dots.frustumCulled = false; dots.renderOrder = 5; dots.userData.disco = true; scene.add(dots);
+  const P = new THREE.Vector3(BX, BY, BZ), d = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), m4 = new THREE.Matrix4(), pos = new THREE.Vector3();
+  const NRM = { x0: new THREE.Vector3(1, 0, 0), x1: new THREE.Vector3(-1, 0, 0), y0: new THREE.Vector3(0, 1, 0), y1: new THREE.Vector3(0, -1, 0), z0: new THREE.Vector3(0, 0, 1), z1: new THREE.Vector3(0, 0, -1) }, Z = new THREE.Vector3(0, 0, 1);
+  const holes = (k, p) => (k === 'x1' && p.z > CDOOR.z0 && p.z < CDOOR.z1 && p.y < 3.1) || (k === 'z1' && p.x > HALL_DOOR.x0 && p.x < HALL_DOOR.x1 && p.y < HALL_DOOR.h);   // 문 자리에는 얹지 않는다
+  let ang = 0;
+  animators.push((t, dt, me) => {
+    const near = me && Math.hypot(me.x - BX, me.z - BZ) < 11;
+    if (!near) return;
+    ang += dt * (reduceMotion ? .08 : .35); ball.rotation.y = ang;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    for (let i = 0; i < N; i++) {
+      const v = dirs[i]; d.set(v.x * ca + v.z * sa, v.y, -v.x * sa + v.z * ca);
+      let tm = Infinity, k = '';
+      const tryF = (tv, key) => { if (tv > 0 && tv < tm) { tm = tv; k = key; } };
+      if (d.x) tryF(((d.x > 0 ? X1 : X0) - P.x) / d.x, d.x > 0 ? 'x1' : 'x0');
+      if (d.y) tryF(((d.y > 0 ? HH : .03) - P.y) / d.y, d.y > 0 ? 'y1' : 'y0');   // 바닥 판은 3 cm 위
+      if (d.z) tryF(((d.z > 0 ? Z1 : Z0) - P.z) / d.z, d.z > 0 ? 'z1' : 'z0');
+      pos.copy(P).addScaledVector(d, tm);
+      if (holes(k, pos)) { s.set(0, 0, 0); m4.compose(pos, q, s); dots.setMatrixAt(i, m4); continue; }
+      const n = NRM[k]; pos.addScaledVector(n, .02);
+      q.setFromUnitVectors(Z, n); const sz = .05 + tm * .022; s.set(sz, sz, 1);
+      m4.compose(pos, q, s); dots.setMatrixAt(i, m4);
+    }
+    dots.instanceMatrix.needsUpdate = true;
+  });
+}
 
 /* ── 문턱+ 룸2 POV ── */
 // 문턱②: 룸1 서쪽 벽 남쪽 끝 문에서 서쪽으로 가다 한 번 꺾여 북쪽으로(폭 2.6, 천장 3.0, 조명은 밝게 그대로).
@@ -2433,7 +2693,7 @@ interior('exit', [[C5.ax0, C5.ax1, C5.z0 - .3, C5.bz0 + .1], [C5.ax0, C5.x1 + .2
   // 빛나는 간유리가 전실에 흘리는 빛(문 쪽에서만)
   { const l = new THREE.PointLight(0xfff3e0, 1.3, 7, 1.6); l.position.set(-11.0, 1.7, (CDOOR.z0 + CDOOR.z1) / 2); scene.add(l); }
   // 홍보 포스터(작가님 2026-11-13): 중정으로 나가는 둘째 길 북쪽 벽(걸으며 왼쪽), 문 가까이. 작은 빛 하나
-  { const p = promoPoster(0, .75, { big: true }); if (p) { place(p, -12.4, 1.55, C5.bz0 + .012, 0, 1); const l = new THREE.PointLight(0xfff3e0, .9, 3, 1.6); l.position.set(-12.4, 2.6, C5.bz0 + .9); scene.add(l); } }
+  if (onlinePosterOn()) discoRoom(); else { const p = promoPoster(0, .75, { big: true, online: true }); if (p) { place(p, -12.4, 1.55, C5.bz0 + .012, 0, 1); const l = new THREE.PointLight(0xfff3e0, .9, 3, 1.6); l.position.set(-12.4, 2.6, C5.bz0 + .9); scene.add(l); } }
 }, [-10.4, (CDOOR.z0 + CDOOR.z1) / 2, 9]);
 
 // 눈의 적응: 어두운 룸4·문턱④⑤에서는 천천히 눈이 열리고(조금 밝게), 중정에 나서면 1~1.5초에 걸쳐 제 밝기로 돌아온다
@@ -3340,6 +3600,10 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
         for (let z = PGz - half - .75; z <= PGz + half + .8; z += .7) list.push([xF + .35, z, .8 + .2 * r(), .68, 1.15, PG.h + .2]);
         // 문 양옆 모서리: 문틀 높이까지 오는 키 큰 덤불 한 덩이씩(옆 덤불 꼭대기와 문 위 줄 사이의 틈을 메움). 문 구멍(반폭 1.58)은 비운다
         for (const sd of [-1, 1]) { const z = PGz + sd * (half + .55), x = xF + .45; list.push([x, z, .66, 1.85, 1.15, 1.55]); solid(x - .4, x + .4, z - .4, z + .4); }
+        { let sd2 = 913; const q = () => (sd2 = sd2 * 16807 % 2147483647) / 2147483647;   // 앞 낮은 덤불 두 줄(작가님 2026-12-01 B2 2번)
+          const rows = [[1.15, .45, .62, .7, .55], [2.0, .3, .42, .36, .5]];
+          for (const [dx, R0, R1, h0, st] of rows) for (let z = PGz - 6.4 + q() * st; z <= PGz + 6.4; z += st + q() * .25) { const dz = Math.abs(z - PGz); if (dz < half + .5) continue;
+            const R = R0 + (R1 - R0) * q(), x = xF + dx + (q() - .5) * .35, h = h0 * (.8 + .4 * q()) * (1 - smooth(half + 2, 6.6, dz) * .3); list.push([x, z, R, h, 1.15, -.12]); solid(x - R * .6, x + R * .6, z - R * .6, z + R * .6); } }
       }
       const IM = new THREE.InstancedMesh(g, m, list.length), Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
       list.forEach(([x, z, rr, h, back, y = -.15], i) => {
@@ -3377,7 +3641,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
       const z = zc + sg * .8 + dz, x = shoreX(z) - dx, T = TREES[k], m = new THREE.Mesh(T.g, T.m);
       m.scale.setScalar(sc * .92); m.scale.x *= fl; m.position.set(x, 0, z); scene.add(m); blockers.push(m); treeCards.push(m); });
     animators.push(() => { for (const m of treeCards) if (m.visible) m.rotation.y = Math.atan2(camera.position.x - m.position.x, camera.position.z - m.position.z); });
-    BEACH.T = { midT, farT, leafT, barkT, midD: ldT('forest-mid-dusk.webp', true, false), farD: ldT('forest-far-dusk.webp', true, false) };   // 길에서 같은 그림을 쓴다
+    BEACH.T = { midT, farT, leafT, barkT, farD: ldT('forest-far-dusk.webp', true, false) };   // 길에서 같은 그림을 쓴다
     {
       const front = .7, zN = BE.z0 - front, zS = BE.z1 + front, xW = CH.x1 - front, spots = []; let nT = 0;
       for (let x = shoreX(zN) - 1.2; x > xW + 1; x -= 2.7) spots.push([x, zN - r() * .6]);
@@ -4443,7 +4707,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
           // 건물 밑동 이끼·흙 얼룩(아트 디렉터 제안, 작가님 2026-11-21): 크림 벽 아래 0.9 m, 문 계단은 비움
           { const stT = tex('ip/new/forest/wall-base-grime.webp');   // GPT 그림(작가님 2026-11-21)
             stT.wrapS = THREE.RepeatWrapping;
-            const strip = (x0, z0, x1, z1, ry) => { const L = Math.hypot(x1 - x0, z1 - z0), t = stT.clone(); t.repeat.set(L / 7.2, 1); t.needsUpdate = true; const m = new THREE.Mesh(new THREE.PlaneGeometry(L, .9), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+            const strip = (x0, z0, x1, z1, ry) => { const L = Math.hypot(x1 - x0, z1 - z0), pg = new THREE.PlaneGeometry(L, .9); { const uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / 7.2); } const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: stT, transparent: true, depthWrite: false, toneMapped: false }));
               m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.material.polygonOffsetUnits = -4; m.position.set((x0 + x1) / 2 + Math.sin(ry) * .03, .45, (z0 + z1) / 2 + Math.cos(ry) * .03); m.rotation.y = ry; m.renderOrder = 3; scene.add(m); };   // 벽에서 3 cm 띄움(벽과 겹쳐 움직일 때 지글거렸다)
             strip(42.05, 37.2, 42.05, 45.5, Math.PI / 2); strip(42.05, 50.5, 42.05, 58.8, Math.PI / 2); strip(36, 36.98, 42.2, 36.98, Math.PI); strip(36, 59.02, 42.2, 59.02, 0); }
         }
@@ -4453,9 +4717,9 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
           gl.scene.updateMatrixWorld(true);
           gl.scene.traverse(o => { if (!o.isMesh) return;
             let n = o; while (n && !['Building', 'Wall', 'Floor', 'Ground', 'Props', 'Trees'].includes(n.name)) n = n.parent; const key = n ? n.name : 'Props';
-            if (!lmT[key]) { const t = tex(`ip/new/sea/lm-${key}.webp`); t.flipY = false; t.channel = 1; lmT[key] = t; }
             if (o.material.name === 'lampHead' || o.material.name === 'pole' || o.material.name === 'wood') { o.visible = false; return; }
-            if (FOREST && (key === 'Floor' || key === 'Ground' || key === 'Props' || key === 'Trees' || (key === 'Wall' && !['stone', 'coping', 'gateWood'].includes(o.material.name)))) { o.visible = false; return; }   // 숲길: 길·모래·방파제·난간·화단·나무는 숨긴다(건물·마당 돌담·대문만 남김)   // 가로등·벤치는 뺐다(작가님 2026-11-20)
+            if (FOREST && (key === 'Floor' || key === 'Ground' || key === 'Props' || key === 'Trees' || (key === 'Wall' && !['stone', 'coping', 'gateWood'].includes(o.material.name)))) { o.visible = false; return; }
+            if (!lmT[key]) { const t = tex(`ip/new/sea/lm-${key}.webp`); t.flipY = false; t.channel = 1; lmT[key] = t; }   // 빛 그림은 보이는 조각 것만 받는다(최적화 2026-11-27)   // 숲길: 길·모래·방파제·난간·화단·나무는 숨긴다(건물·마당 돌담·대문만 남김)   // 가로등·벤치는 뺐다(작가님 2026-11-20)
             if (key === 'Wall' && o.material.name === 'grass') { const P = o.geometry.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.x < 44.2) { const k = Math.max(0, Math.min(1, (v.x - 42.4) / 1.8)); P.setY(i, Math.min(P.getY(i), .4 + (P.getY(i) - .4) * k)); } } P.needsUpdate = true; o.geometry.computeBoundingSphere(); }   // 스포츠센터 벽 앞 잔디 언덕이 창을 가렸다: 벽 쪽 1.8 m는 낮춘다(작가님 2026-11-20)
             if (key === 'Wall' && (o.material.name === 'stone' || o.material.name === 'coping')) o.userData.clipX = FOREST ? 54.42 : 57.6;   // 마당 남쪽 돌담이 모래·바다 위로 길게 나갔다: 방파제 끝(x 57.6)에서 자른다
             const spec = MAT[o.material.name] || { c: 0xffffff }; if (o.material.name === 'pineLeaf') pineLeafMs.push(o); if (o.material.name === 'pineBark') pineBarkMs.push(o);
@@ -4583,6 +4847,9 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
             o.material = spec.glow ? new THREE.MeshBasicMaterial({ color: spec.c, toneMapped: false })
               : new THREE.MeshBasicMaterial({ color: spec.c, map: spec.t || null, lightMap: PSTYLE === 2 ? null : lmT[key], lightMapIntensity: scale * Math.PI / 7.5, toneMapped: false });
             if (key === 'Deck') floors.push(o); if (key === 'Hall') blockers.push(o);
+            if (key === 'Hall' && !spec.glow) { const hm = o.material; hm.customProgramCacheKey = () => 'poolHallTop';
+              hm.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY, vNy;').replace('#include <project_vertex>', '#include <project_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y; vNy = normalize(mat3(modelMatrix) * normal).y;');
+                sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY, vNy;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1. - smoothstep(2.0, 2.5, vWY) * step(abs(vNy), .5);'); }; }
             if (key !== 'Ropes' && key !== 'Basin') { const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 35), inkM); e.position.copy(o.position); e.quaternion.copy(o.quaternion); e.scale.copy(o.scale); o.parent.add(e); } });
           gl.scene.traverse(o => { if (o.name === 'Ropes') ropes = o; });
           grp.add(gl.scene); interiorKey = '';
@@ -5313,7 +5580,7 @@ function redrawPanel(m) { const r = REDRAW.find(o => o.t === m.material.map); if
 
   // 아트토이 진열장: 오크 좌대 위 투명 아크릴 관 하나, 조개배달부 얼빵해달. 새 아트토이가 생기면 TOYS에 더하면 그 장부터 바뀐다
   const D = DETAIL[TOY_ID];
-  const TOYS = [{ img: 'img/toy-cutout.webp', name: '조개배달부 얼빵해달', sub: '2026 Limited Edition · 10 × 9 × 6 cm', info: { kind: D.en, title: '조개배달부 얼빵해달 2026 Limited Edition', meta: D.medium, body: D.body.join('\n\n') + '\n\n시그니처 조개는 자석으로 떼고 붙일 수 있어요.', ex: D.ex, links: [[`${SITE}/works/w/${TOY_ID}/`, '작품 페이지'], [SITE + '/ip/#toy', '아트토이 이야기', true]] } }];
+  const TOYS = [{ img: 'img/toy-cutout.webp', name: '조개배달부 얼빵해달', sub: '2026 Limited Edition · 10 × 9 × 6 cm', info: { kind: D.en, title: '조개배달부 얼빵해달 2026 Limited Edition', meta: D.medium, body: D.body.join('\n\n') + '\n\n시그니처 조개는 자석으로 떼고 붙일 수 있어요.', ex: D.ex, links: [[`${SITE}/works/w/${(WORKS_INDEX.find(isToy) || {}).id || TOY_ID}/`, '작품 페이지'], [SITE + '/ip/#toy', '아트토이 이야기', true]] } }];
   // 데스크 남쪽 끝 옆 오크 좌대(Blender) + 아크릴 관 하나에 아트토이만(작가님 결정: 소품 없음). 새 아트토이가 생기면 TOYS 첫 장이 바뀐다
   { const cx = 18.8, cz = 17.35, toy = TOYS[0];
     solid(18.38, 19.22, 16.93, 17.77);
@@ -5405,6 +5672,7 @@ const banners = [];
   const dday = e => Math.round((Date.parse(e.start_date) - Date.parse(TODAY)) / 864e5);
   const W_ = 2.0, H_ = 4.9, TOP = 5.9, PPM = 240;
   for (const x of [-4.2, 4.2]) {
+    const on2 = x > 0 && !!solo && onlinePosterOn();   // 오른쪽 한 장: 온라인 개인전 포스터와 그 포스터의 글
     const ex = solo, upcoming = solo && TODAY < solo.start_date, label = upcoming ? 'UPCOMING' : 'NOW ON VIEW';
     const c = document.createElement('canvas'); c.width = W_ * PPM; c.height = H_ * PPM;
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
@@ -5426,7 +5694,7 @@ const banners = [];
       let y = H * .11;
       if (img) { const iw = W - pad * 2, ih = iw * img.height / img.width; g.drawImage(img, pad, y, iw, ih); y += ih + H * .05; }
       else y += H * .06;
-      g.fillStyle = '#c9a86a'; g.font = `500 ${W * .05}px ${FONT_B}`; g.fillText(ex.type, pad, y); y += W * .1;
+      g.fillStyle = '#c9a86a'; g.font = `500 ${W * .05}px ${FONT_B}`; g.fillText(on2 ? '온라인 개인전' : ex.type, pad, y); y += W * .1;
       g.fillStyle = '#efe9df';
       {   // 전시 제목은 한 줄에: 넘치면 글자를 줄인다(작가님 2026-11-12)
         let fs = W * (img ? .095 : .13); g.font = `400 ${fs}px ${FONT_K}`;
@@ -5434,8 +5702,8 @@ const banners = [];
         g.fillText(ex.title, pad, y); y += Math.max(fs * 1.25, W * (img ? .09 : .11));
       }
       if (ex.title_en) { g.fillStyle = '#b9b4ab'; g.font = `400 ${W * .045}px ${FONT_M}`; for (const l of wrapText(g, ex.title_en, W - pad * 2)) { g.fillText(l, pad, y); y += W * .065; } }
-      y += W * .04; g.fillStyle = '#efe9df'; g.font = `500 ${W * .06}px ${FONT_B}`; g.fillText(dfmt(ex), pad, y);
-      y += W * .085; g.fillText(ex.venue.split(',').slice(0, 2).join(','), pad, y);
+      y += W * .04; g.fillStyle = '#efe9df'; g.font = `500 ${W * .06}px ${FONT_B}`; g.fillText(on2 ? ONLINE_DATES : dfmt(ex), pad, y);
+      y += W * .085; g.fillText(on2 ? 'shinhaedal.com' : ex.venue.split(',').slice(0, 2).join(','), pad, y);
       g.fillStyle = '#c9a86a'; g.font = `700 ${W * .045}px ${FONT_M}`; g.fillText('SHIN HAEDAL GALLERY', pad, H - pad);
       t.needsUpdate = true;
     };
@@ -5443,7 +5711,7 @@ const banners = [];
     if (ex && ex.poster_url) {
       const img = new Image(); img.crossOrigin = 'anonymous';
       img.onload = () => paint(img);
-      img.src = posterSrc(ex);
+      img.src = on2 ? SUN_POSTER : posterSrc(ex);
     }
     document.fonts.addEventListener('loadingdone', () => paint());   // 글꼴이 늦게 오면 다시 그린다
     const geo = new THREE.PlaneGeometry(W_, H_, 6, 24);
@@ -5453,15 +5721,15 @@ const banners = [];
     for (const yy of [TOP + .03]) { /* 아래 막대는 뺌(작가님: 바람에 나부끼는데 막대만 가만히 있어 어색) */ const bar = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, W_ + .12, 10), M.steel); bar.rotation.z = Math.PI / 2; bar.position.set(x, yy, 19.9); scene.add(bar); }
     for (const sx of [-1, 1]) boxMM(x + sx * (W_ / 2 - .1) - .02, x + sx * (W_ / 2 - .1) + .02, TOP + .01, TOP + .05, 19.55, 19.9, M.steel);
     banners.push({ mesh, base: geo.attributes.position.array.slice(), h: H_, phase: x });
-    if (ex) pickable(mesh, { kind: (upcoming ? `UPCOMING · D-${dday(ex)}` : 'NOW ON VIEW') + ' · ' + ex.type, title: ex.title, meta: `${dfmt(ex)} · ${ex.venue}`,
-      img: posterSrc(ex),
+    if (ex) pickable(mesh, { kind: (upcoming ? `UPCOMING · D-${dday(ex)}` : 'NOW ON VIEW') + ' · ' + ex.type, title: ex.title, meta: on2 ? ONLINE_DATES + ' · shinhaedal.com' : `${dfmt(ex)} · ${ex.venue}`,
+      img: on2 ? SUN_POSTER : posterSrc(ex),
       exTitle: ex.work_nos ? '출품작' : undefined, ex: ex.work_nos ? ex.work_nos.split(',').map(id => (WORKS_INDEX.find(w => w.id === id.trim()) || {}).title || id) : undefined,
       links: [[SITE + '/', '홈페이지에서 보기']], focus: { pos: [x, 27.5], look: [x, 5.0, 19.9] } });
   }
   // 라운지 바깥벽: 홈페이지 첫 화면을 띄운 디스플레이(4:3, 테두리만 가늘게)
   const dH = 4.9, dW = dH * HERO_W / HERO_H;   // 라운지 바깥벽(높이 6 m)을 시원하게 채운다
   boxMM(13.5 - dW / 2 - .06, 13.5 + dW / 2 + .06, .3 - .06, .3 + dH + .06, 19.55, 19.72, M.steel);
-  const sc = new THREE.Mesh(new THREE.PlaneGeometry(dW, dH), new THREE.MeshBasicMaterial({ map: heroTex, toneMapped: false })); place(sc, 13.5, .3 + dH / 2, 19.74, 0, 1);
+  const sc = new THREE.Mesh(new THREE.PlaneGeometry(dW, dH), new THREE.MeshBasicMaterial({ map: heroTex, toneMapped: false })); HERO_SC = sc; place(sc, 13.5, .3 + dH / 2, 19.74, 0, 1);
   pickable(sc, { kind: 'SHIN HAEDAL', title: '쉽게 들어와서 오래 머무는 작업.', body: '순서가 다를 뿐, 깊이는 같습니다.', img: 'ip/hero-bg.webp', links: [[SITE + '/', '홈페이지']] });
   // 이름 간판(작가님 시안 2차): 「신해달 갤러리」 한 줄은 Pretendard ExtraBold(800), 기본 글자 폭, 자간 살짝. 아래 영문은 왼쪽 맞춤·한글 높이의 1/5(Pretendard Medium)
   //   채도 낮은 샴페인 브론즈 입체 글자: 앞면 은은한 반광, 옆면 한 톤 어둡게, 모서리는 아주 얕게. 글자 모양 그림을 얇게 여러 장 겹쳐 옆면 두께를 만든다.
@@ -5871,7 +6139,7 @@ const inInterior = (x, z) => INTERIORS.find(I => I.rects.some(r => x > r[0] && x
 function blocked(x, z, list = colliders, noDoor = false) {
   if ((x < BOUND.x0 || x > BOUND.x1 || z < BOUND.z0 || z > BOUND.z1) && !inInterior(x, z)) return true;
   const here = inInterior(x, z), nb = here && LINKS[here.name];
-  for (const c of list) { if (noDoor && c.door) continue; if (c.owner && here && c.owner !== here.name && !(nb && nb.has(c.owner))) continue; if (x > c[0] - RAD && x < c[1] + RAD && z > c[2] - RAD && z < c[3] + RAD) return true; }
+  for (const c of list) { if (noDoor && c.door) continue; if (c.gate && !(globalThis.GB_GATE_LOCKED && GB_GATE_LOCKED())) continue; if (c.owner && here && c.owner !== here.name && !(nb && nb.has(c.owner))) continue; if (x > c[0] - RAD && x < c[1] + RAD && z > c[2] - RAD && z < c[3] + RAD) { if (c.gate && !noDoor && globalThis.GB_GATE && (x === me.x || z === me.z) && Math.abs(x - me.x) + Math.abs(z - me.z) < .6) GB_GATE(); return true; } }
   return false;
 }
 /* 눌러서 걷기 길 찾기(작가님 2026-11-20: 미로 모퉁이·난간·문 앞에서 멈춤) — 곧장 못 가면 0.25 m 칸으로 돌아가는 길을 찾는다.
@@ -5912,8 +6180,8 @@ const view = { yaw: 0, pitch: -.12, dist: 3.4 };
 const WALK_K = 1;   // 시험용으로 걸음 2배(작가님). 완성되면 1로 되돌린다
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const PLACES = {
-  outside: { pos: [0, 31], yaw: 0 }, lobby: { pos: [0, 17.2], yaw: 0 }, artist: { pos: [-12.8, 14.2], yaw: Math.PI / 2 }, works: { pos: [DOORX, 5.4], yaw: 0 },   // 작품관 입구: 첫 작품 정면(약 4 m 앞)
-  court: { pos: [0, 6.6], yaw: 0 }, ip: { pos: [10.85, -4.5], yaw: -Math.PI / 2 },   /* 물빛 통로 안쪽 끝에서 해변 문을 보고(작가님 2026-11-20: 문 앞에서 벽을 보고 섰다) */ obong: { pos: [0, -13.5], yaw: 0 }, lounge: { pos: [12.6, 13.8], yaw: -Math.PI / 2 },
+  outside: { pos: [0, 31], yaw: 0 }, lobby: { pos: [0, 17.2], yaw: 0 }, artist: { pos: [-12.8, 14.2], yaw: Math.PI / 2 }, works: { pos: HALL1_INTRO, yaw: Math.PI },   // 작품관 = 1관: 전시 서문 앞(작가님 2026-11-27)
+  court: { pos: [0, 6.6], yaw: 0 }, ip: { pos: [11.8, -4.5], yaw: -Math.PI / 2 },   /* 물빛 통로 안쪽 끝에서 해변 문을 보고(작가님 2026-11-20: 문 앞에서 벽을 보고 섰다) */ obong: { pos: [0, -13.5], yaw: 0 }, lounge: { pos: [12.6, 13.8], yaw: -Math.PI / 2 },
 };
 let walkTo = null, focus = null;   // focus: 작품을 보는 동안 카메라가 따로 선다
 const fadeEl = document.getElementById('fade');
@@ -6049,6 +6317,7 @@ const $ = id => document.getElementById(id);
 const card = $('card'); let cardOpen = false, cardAt = null;   // cardAt: 장면에서 눌러 연 창이면 그 물건 자리. 멀어지면 창을 닫는다(작가님 2026-11-12)
 animators.push(() => { if (cardOpen && cardAt && Math.hypot(me.x - cardAt.x, me.z - cardAt.z) > cardAt.d0) closeCard(); });
 function openCard(info, skipGo) {
+  if (info.gb) { if (globalThis.GB_OPEN_DESK) GB_OPEN_DESK(); return; }   // 방명록 책상
   $('cardKicker').textContent = info.kind || '';
   $('cardTitle').textContent = info.title;
   $('cardMeta').textContent = info.meta || ''; $('cardMeta').hidden = !info.meta;
@@ -6115,8 +6384,8 @@ for (const [k, list] of Object.entries(SUBNAV)) {
 }
 let whereKey = '';
 function paintWhere(zone) {
-  const si = secOf(zone), key = zone + si; if (key === whereKey) return; whereKey = key;
-  whereT.textContent = (ZONE_NAME[zone] || '') + (si >= 0 ? ' · ' + SUBNAV[zone][si][0] : '');
+  const si = secOf(zone), inI = zone === 'works' ? (inInterior(me.x, me.z) || {}).name : '', hallN = inI === 'law' ? '1관' : inI === 'hall2' ? '시크릿관' : '', key = zone + si + hallN; if (key === whereKey) return; whereKey = key;
+  whereT.textContent = (ZONE_NAME[zone] || '') + (hallN ? ' · ' + hallN : '') + (si >= 0 ? ' · ' + SUBNAV[zone][si][0] : '');
   navBtns.forEach(b => b.classList.toggle('on', b.dataset.go === zone));
   secsEl.querySelectorAll('section').forEach(box => box.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', box.dataset.zone === zone && i === si)));
 }
@@ -6243,7 +6512,162 @@ function award(k) {
   const VISIT = ['artist', 'works', 'court', 'obong', 'ip'];   // 알림의 '남은 곳'은 관람 순서로(작가님 2026-11-13). 위 조개 칸 차례는 STAMPS 그대로
   const left = VISIT.filter(k => !stamps.has(k)).map(k => STAMPS.find(s => s[0] === k)[1]);
   showToast(`조개 도장 ${stamps.size}/5 · ${STAMPS[i][1]}`, left.length ? `남은 곳: ${left.join(', ')}` : '다 모았어요! 라운지 회원 발급 창구로 가 보세요.');
+  if (globalThis.GB_AFTER_STAMP) GB_AFTER_STAMP(k);
 }
+/* ───────── 방명록(온라인 개인전, 작가님 결정 2026-11-27) ─────────
+   2관(시크릿관) 문 왼쪽 책상을 누르거나, 1관 조개 도장을 받으면 뜨는 창에서 남긴다.
+   아이디는 서버가 주는 랜덤 아이디(작품 제목 낱말 + 숫자 네 자리, 겹치지 않음, 고칠 수 없음).
+   개인정보를 받지 않는다: 서버에는 아이디 · 글 · 시각만. 남긴 글은 작가(관리 화면)와 나(이 브라우저에 남긴 사본)만 본다.
+   남기기는 온라인 전시 기간(2026-11-30 ~ 12-06, 한국 시간)에만. 그 전에는 숨은 시험 주소(?gb=열쇠)로만
+   2관 문 잠금(작가님 2026-11-27 A)은 2026-12-01에 뺐다: 방명록을 안 남겨도 시크릿관에 들어간다 */
+const GB_API = globalThis.__GB_ENDPOINT || 'https://shinhaedalapi.mycafe24.com/guestbook/gb.php';
+const GB_OPEN = '2026-11-30', GB_CLOSE = '2026-12-06', GB_MAX = 500;
+const GB_BETA = (new URLSearchParams(location.search).get('gb') || '').slice(0, 80);
+const gbNow = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const gbCanWrite = () => GB_BETA !== '' || (gbNow() >= GB_OPEN && gbNow() <= GB_CLOSE);
+const gbEl = document.createElement('section');
+gbEl.className = 'modal gb'; gbEl.id = 'gbModal'; gbEl.hidden = true; gbEl.setAttribute('aria-label', '익명 방명록');
+gbEl.innerHTML = `<div class="modal-in">
+  <div class="gb-ask" id="gbAsk">
+    <h2>조개 도장을 받았어요</h2>
+    <p class="lead">신해달 작가에게 따뜻한 응원의 한마디를 남겨 주세요.</p>
+    <div class="row"><button id="gbAskGo">남기기</button><button class="ghost" id="gbAskClose">닫기</button><button class="ghost" id="gbAskNever">다시 보지 않기</button></div>
+  </div>
+  <div class="gb-write" id="gbWrite">
+    <h2>익명 방명록</h2>
+    <p class="gb-lead" id="gbLead" hidden>흔적이 남지 않는 익명 방명록입니다. 남겨 주신 글은 작가에게 힘과 응원이 됩니다.</p>
+    <div class="gb-idbox" id="gbIdBox"><label class="gb-lab" for="gbId">아이디</label><input class="gb-id" id="gbId" type="text" readonly tabindex="-1" value=""></div>
+    <textarea id="gbText" maxlength="${GB_MAX}" rows="6" aria-label="방명록 글"></textarea>
+    <p class="gb-foot"><span>남긴 글은 작가와 나만 볼 수 있어요.</span><span id="gbCount">0/${GB_MAX}</span></p>
+    <p class="gb-msg" id="gbMsg" hidden></p>
+    <div class="row"><button id="gbSend">남기기</button><button class="ghost" id="gbClose">닫기</button></div>
+    <div class="gb-mine" id="gbMineBox" hidden><h3>내가 남긴 글</h3><ol id="gbMine"></ol></div>
+  </div>
+</div>`;
+document.body.appendChild(gbEl);
+{ const st = document.createElement('style'); st.textContent = `
+.gb .modal-in { width: min(460px, 100%); gap: 0; box-sizing: border-box; padding: 32px 30px 28px; }
+.gb .gb-ask, .gb .gb-write { display: flex; flex-direction: column; }
+.gb h2 { margin: 0; font-size: 22px; line-height: 1.3; text-align: center; }
+.gb .gb-ask .lead { margin: 12px 0 0; line-height: 1.6; text-align: center; }
+.gb .row { margin-top: 24px; }
+.gb .gb-write h2 { margin-bottom: 22px; }
+.gb .gb-lead { margin: -8px 0 20px; text-align: left; line-height: 1.6; font-size: 14px; color: #d9d1c4; }
+.gb .gb-lead[hidden] { display: none; }
+.gb .gb-idbox { margin-bottom: 18px; }
+.gb .gb-idbox[hidden] { display: none; }
+.gb .gb-lab { display: block; margin: 0 2px 6px; font-size: 12.5px; line-height: 1.4; color: #9d958a; }
+.gb .gb-id { width: 100%; box-sizing: border-box; margin: 0; border: 1px solid var(--line); background: rgba(255,255,255,.02); color: #b9b1a5; border-radius: 10px; padding: 11px 16px; font: inherit; font-size: 14.5px; line-height: 1.4; text-align: left; letter-spacing: .02em; cursor: default; outline: none; }
+.gb textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 140px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--hanji); border-radius: 10px; padding: 14px 16px; font: inherit; font-size: 15px; line-height: 1.7; }
+.gb .gb-foot { margin: 8px 2px 0; display: flex; justify-content: space-between; gap: 12px; color: #9d958a; font-size: 12.5px; line-height: 1.5; }
+.gb .gb-msg { margin: 14px 0 0; text-align: center; color: #f0c9a0; font-size: 13.5px; line-height: 1.5; }
+.gb .gb-mine { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); max-height: 28vh; overflow: auto; }
+.gb .gb-mine h3 { margin: 0 0 12px; font-size: 12.5px; color: #9d958a; font-weight: 500; }
+.gb .gb-mine ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; }
+.gb .gb-mine li { font-size: 14px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; color: #e6dfd4; }
+.gb .gb-mine li small { display: block; margin-bottom: 4px; color: #9d958a; font-size: 11.5px; line-height: 1.4; }
+@media (max-width: 420px) { .gb .modal-in { padding: 26px 20px 22px; } }
+.gb .row button:disabled { opacity: .5; cursor: default; }`; document.head.appendChild(st); }
+const gb$ = id => document.getElementById(id);
+let gbMe = store.get('gb-id', null), gbBusy = false, gbFail = false;   // gbFail: 서버가 안 되면 2관 문을 그냥 연다(이번 방문만)
+const gbMineList = () => store.get('gb-mine', []);
+function gbRenderMine() {
+  const mine = gbMineList(); gb$('gbMineBox').hidden = !mine.length;
+  gb$('gbMine').replaceChildren(...mine.slice().reverse().map(m => { const li = document.createElement('li'); li.textContent = m.t; const s = document.createElement('small'); s.textContent = m.at; li.prepend(s); return li; }));
+}
+function gbMsg(t) { gb$('gbMsg').textContent = t || ''; gb$('gbMsg').hidden = !t; }
+async function gbCall(body) {
+  const r = await fetch(GB_API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...body, beta: GB_BETA }) });
+  let j = null; try { j = await r.json(); } catch {}
+  return j || { ok: false, code: 'net' };
+}
+const GB_ERR = { closed: '지금은 방명록을 남길 수 없어요.', wait: '조금 뒤에 다시 남겨 주세요.', day: '오늘은 더 남길 수 없어요.', busy: '지금은 남길 수 없어요. 조금 뒤에 다시 해 주세요.', long: `${GB_MAX}자까지 남길 수 있어요.`, empty: '' };
+async function gbEnsureId() {
+  if (gbMe) return gbMe;
+  const j = await gbCall({ a: 'id' }).catch(() => ({ ok: false, code: 'net' }));
+  if (j.ok) { gbMe = { id: j.id, key: j.key }; store.set('gb-id', gbMe); } else gbFail = true;
+  return gbMe;
+}
+function gbShowId() { gb$('gbId').value = gbMe ? gbMe.id : ''; }
+async function gbOpenWrite(from) {
+  gb$('gbLead').hidden = false;   // 안내 문장은 늘 보인다(작가님 2026-11-30)
+  gb$('gbAsk').hidden = true; gb$('gbWrite').hidden = false; gbEl.hidden = false; gbMsg(''); gbRenderMine();
+  const can = gbCanWrite();
+  gb$('gbText').hidden = !can; gb$('gbSend').hidden = !can; gb$('gbText').parentElement.querySelector('.gb-foot').hidden = !can;
+  gb$('gbIdBox').hidden = !can;
+  if (!can) { gbMsg(gbNow() < GB_OPEN ? '방명록은 11월 30일부터 남길 수 있어요.' : '방명록 남기기는 끝났어요. 고맙습니다.'); return; }
+  gbShowId(); if (globalThis.shStat) shStat('gb_open', from || 'desk');
+  if (!gbMe) { gb$('gbId').value = '…'; await gbEnsureId(); gbShowId(); }
+  setTimeout(() => gb$('gbText').focus(), 60);
+}
+let gbGateAt = 0;
+function gbClose() { gbEl.hidden = true; gbGateAt = performance.now(); }
+// 2관 문 잠금은 뺐다(작가님 2026-12-01 '시크릿관은 그냥 들어가게'). 늘 열려 있다
+globalThis.GB_GATE_LOCKED = () => false;
+globalThis.GB_GATE = () => { if (!gbEl.hidden || performance.now() - gbGateAt < 2500) return; gbGateAt = performance.now(); gbOpenWrite('gate'); };
+globalThis.GB_OPEN_DESK = () => gbOpenWrite('desk');
+// 1관 조개 도장을 받으면 묻는 창(작가님 2026-11-27). '다시 보지 않기'를 누르면 이 브라우저에서는 다시 묻지 않는다
+globalThis.GB_AFTER_STAMP = k => {
+  if (k !== 'works' || !gbCanWrite() || store.get('gb-never', false) || gbMineList().length) return;
+  setTimeout(() => { if (!gbEl.hidden) return; gb$('gbAsk').hidden = false; gb$('gbWrite').hidden = true; gbEl.hidden = false; if (globalThis.shStat) shStat('gb_ask', 'stamp'); }, 1400);
+};
+gb$('gbAskGo').addEventListener('click', () => gbOpenWrite('stamp'));
+gb$('gbAskClose').addEventListener('click', gbClose);
+gb$('gbAskNever').addEventListener('click', () => { store.set('gb-never', true); gbClose(); if (globalThis.shStat) shStat('gb_never', ''); });
+gb$('gbClose').addEventListener('click', gbClose);
+gbEl.addEventListener('click', e => { if (e.target === gbEl) gbClose(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !gbEl.hidden) gbClose(); });
+gb$('gbText').addEventListener('input', () => { gb$('gbCount').textContent = `${gb$('gbText').value.length}/${GB_MAX}`; gbMsg(''); });
+gb$('gbSend').addEventListener('click', async () => {
+  const t = gb$('gbText').value.trim(); if (!t || gbBusy) return;
+  gbBusy = true; gb$('gbSend').disabled = true; gbMsg('');
+  try {
+    if (!(await gbEnsureId())) { gbMsg('지금은 남길 수 없어요. 조금 뒤에 다시 해 주세요.'); return; }
+    gbShowId();
+    let j = await gbCall({ a: 'post', id: gbMe.id, key: gbMe.key, body: t }).catch(() => ({ ok: false, code: 'net' }));
+    if (!j.ok && j.code === 'key') { store.set('gb-id', null); gbMe = null; await gbEnsureId(); gbShowId(); if (gbMe) j = await gbCall({ a: 'post', id: gbMe.id, key: gbMe.key, body: t }).catch(() => ({ ok: false, code: 'net' })); }
+    if (!j.ok) { if (j.code !== 'long' && j.code !== 'empty') gbFail = true; gbMsg(GB_ERR[j.code] ?? '지금은 남길 수 없어요. 조금 뒤에 다시 해 주세요.'); return; }
+    const mine = gbMineList(); mine.push({ t, at: j.at }); store.set('gb-mine', mine.slice(-50)); store.set('gb-pass', true);
+    gb$('gbText').value = ''; gb$('gbCount').textContent = `0/${GB_MAX}`; gbRenderMine(); gbMsg('남겼어요. 고맙습니다.');
+    if (globalThis.shStat) shStat('gb_post', '');
+  } finally { gbBusy = false; gb$('gbSend').disabled = false; }
+});
+
+/* ───────── 갤러리 통계(작가님 2026-11-27) ─────────
+   홈페이지 통계(assets/stats.js)의 shStat(이름, 대상) · shStatWork(작품번호, 자리)만 부른다.
+   보내는 것은 '무엇이 몇 번'뿐이고, 방문자를 알아볼 값은 만들지도 보내지도 않는다(처리방침 11항과 같은 방식).
+   빼기로 한 넷(동선 지도 · 시간대 · 다시 온 사람 · 폰 성능)은 세지 않는다.
+   이름: g_zone(구역·관에 들어감) · g_stamp(조개 도장) · g_card(작품 말고 누른 판) · g_link(창 안 링크) · g_map(안내도) · g_sound(소리 켬/끔)
+         작품 창 열람·머문 시간은 shStatWork(작품번호, 'gallery') → 관리 화면의 작품별 열람과 같은 칸 */
+{
+  const S = (n, t) => { if (globalThis.shStat) shStat(n, t || ''); };
+  // 구역 · 관: 들어갈 때 한 번(작품관은 law = 1관, hall2 = 2관)
+  let lastZ = '';
+  const pw0 = paintWhere;
+  paintWhere = function (zone) {
+    pw0.apply(this, arguments);
+    const I = zone === 'works' || zone === 'ip' ? inInterior(me.x, me.z) : null, k = zone + (I ? ':' + I.name : '');
+    if (k !== lastZ) { lastZ = k; S('g_zone', k); }
+  };
+  // 작품 창: 열면 열람, 닫거나 다른 창을 열면 머문 시간
+  const CARD_KEY = { '서문': 'intro', '작가소개': 'bio' };
+  const oc0 = openCard, cc0 = closeCard;
+  openCard = function (info) {
+    oc0.apply(this, arguments);
+    if (!info || info.gb) return;
+    if (info.id && WORK_IDS.has(info.id)) { if (globalThis.shStatWork) shStatWork(info.id, 'gallery'); }
+    else { if (globalThis.shStatWork) shStatWork(null); if (CARD_KEY[info.kind]) S('g_card', CARD_KEY[info.kind]); }
+  };
+  closeCard = function () { cc0.apply(this, arguments); if (globalThis.shStatWork) shStatWork(null); };
+  // 조개 도장: 새로 받을 때만(GB_AFTER_STAMP는 새 도장일 때만 불린다)
+  const as0 = globalThis.GB_AFTER_STAMP;
+  globalThis.GB_AFTER_STAMP = k => { S('g_stamp', k); if (as0) as0(k); };
+  // 창 안 링크(홈페이지 CV · 작품 페이지 등): 주소의 경로만
+  document.getElementById('cardLinks').addEventListener('click', e => { const a = e.target.closest && e.target.closest('a'); if (!a) return; let p = ''; try { p = new URL(a.href).pathname; } catch {} S('g_link', p); });
+  document.getElementById('mapBtn').addEventListener('click', () => S('g_map', ''));
+  { const sb = document.getElementById('soundBtn'); if (sb) sb.addEventListener('click', () => S('g_sound', SOUND.on ? 'on' : 'off')); }
+}
+
 let member = store.get('member', null);
 myCardBtn.hidden = !member;
 const modal = $('memberModal'), flip = $('flip');
@@ -6442,7 +6866,7 @@ function renderViews() {
     for (const o of hid) o.visible = true;
     V.u.map.value = viewRT[k].texture; V.u.res.value.copy(_vSz); V.u.on.value = 1;
   });
-  INTERIORS.forEach((I, i) => I.objs.forEach((o, j) => { o.visible = was[i][j]; }));
+  INTERIORS.forEach((I, i) => I.objs.forEach((o, j) => { if (j < was[i].length) o.visible = was[i][j]; }));
 }
 // 그림책 패스(샘플, ?pstyle=1·2): 장면을 한 번 그린 뒤 깊이·색 경계에 남색 손그림 선, 명암을 몇 단으로, 종이·색연필 결을 덧입힌다
 let inkRT = null, inkQ = null;
@@ -6468,7 +6892,7 @@ function inkRender() {
             float e = max(smoothstep(.06, .16, zs), smoothstep(.22, .45, cs) * .8);
             vec2 g = gl_FragCoord.xy;
             e *= .75 + .25 * h(floor(g / 3.));                       // 손그림처럼 선이 조금씩 끊긴다
-            if (steps > 0.) { float l = lum(c); float f = l * steps, b = floor(f); float q = (b + smoothstep(.3, .7, f - b)) / steps; c *= mix(1., q / max(l, .02), .55); }   // 명암을 몇 단으로
+            if (steps > 0.) { float l = lum(c); float f = l * steps, b = floor(f); float q = (b + smoothstep(.3, .7, f - b)) / steps; c *= mix(1., q / max(l, .02), .55 * texture2D(tC, vUv).a); }   // 명암을 몇 단으로
             float pen = h(floor(vec2(g.x + g.y * .7, g.y - g.x * .4) / vec2(1.2, 5.)));   // 색연필 사선 결
             c *= .95 + .07 * pen; c = mix(c, c * vec3(1.02,1.0,.97), .5);
             c = mix(c, ink, clamp(e, 0., 1.) * .9);
@@ -6560,6 +6984,119 @@ function frame() {
 me.face = view.yaw = 0; if (''.includes("dbg=1")) { window.__dbg = { openCard, pickables, SOUND, scene, camera, THREE, renderer, me, view, blocked, inInterior, colliders, LINKS, LINK_IF, VIEWS, INTERIORS, stampMarks, award, get pawsXZ() { return typeof paws === 'undefined' ? null : paws.map(p => [p.m.position.x, p.m.position.z, p.m.visible, p.m.material.opacity]); } }; }
 // 화면 확인용: 주소에 ?at=x,z,방향(라디안, 0 = 북쪽, + = 왼쪽으로 돈다)을 붙이면 그 자리에서 시작한다
 { const at = new URLSearchParams('').get('at'); if (at) { const [x, z, yaw = 0] = at.split(',').map(Number); me.x = x; me.z = z; me.face = view.yaw = yaw; walkTo = null; snapCam = true; } }
+/* ───────── 그리기 수 줄이기 2: 움직이지 않는 조각 합치기(최적화 점검 2026-11-27) ─────────
+   로비에서 한 화면에 540번 그렸다. 대부분 벽·기둥·띠 같은 작은 상자(삼각형 12개)를 하나씩 따로 그린 것이다.
+   바깥 건물(안쪽 공간에 들지 않는 것)과 안쪽 공간 하나하나에서, 같은 재질·같은 숨김 무리·16 m 칸이 같은 조각을 한 덩어리로 합쳐 한 번에 그린다.
+   원래 조각은 합친 덩어리 아래에 안 보이게 남겨 둔다(누르기·카메라 벽 살피기·발밑 찾기는 원래 조각으로 그대로 한다).
+   어떤 조각이 움직이거나(자리·돌림·크기), 재질·모양이 바뀌거나, 누가 보이기를 바꾸면 그 조각만 바로 덩어리에서 빼서 따로 그린다. 그래서 문·움직이는 것도 그대로 동작한다.
+   주소에 ?nomerge=1 을 붙이면 합치지 않는다(비교용). */
+{
+  const OFF = new URLSearchParams(location.search).has('nomerge');
+  const pickSet = new Set(pickables), floorSet = new Set(floors), CELL = 16;
+  const okMat = m => m && !m.transparent && !m.isShaderMaterial && m.alphaTest === 0 && !m.wireframe && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile && m.visible;
+  const sig = g => Object.keys(g.attributes).sort().map(k => k + g.attributes[k].itemSize + (g.attributes[k].normalized ? 'n' : '')).join(',');
+  const okMesh = o => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.children.length === 0 && o.visible && o.layers.mask === 1
+    && Object.keys(o.userData).length === 0 && o.renderOrder === 0 && o.frustumCulled && !pickSet.has(o) && !floorSet.has(o)
+    && o.onBeforeRender === THREE.Object3D.prototype.onBeforeRender && o.onAfterRender === THREE.Object3D.prototype.onAfterRender
+    && o.geometry && o.geometry.isBufferGeometry && o.geometry.attributes.position && o.geometry.attributes.normal && !o.geometry.morphAttributes.position
+    && !o.geometry.attributes.position.isInterleavedBufferAttribute && Object.values(o.geometry.attributes).every(a => !a.isInterleavedBufferAttribute && a.array instanceof Float32Array)
+    && [].concat(o.material).every(okMat);
+  // 무리: 바깥(늘 보임) / 바깥(안쪽 공간에 있을 때 숨김) / 안쪽 공간마다
+  const hideOut = new Set([...OUTDOOR, ...INTERIORS.flatMap(I => I.intruders)]);
+  const groups = new Map();   // key → { list: [{ o, parts:[{mat, start, count}] }], mat, home }
+  const homes = [];           // [배열, 원래 조각들] : 원래 조각을 담은 목록(숨김 목록, 안쪽 공간 목록)을 덩어리로 바꾼다
+  const take = (o, home) => {
+    o.updateMatrixWorld(true);
+    const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), cell = Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL);
+    const g = o.geometry, mats = [].concat(o.material), n = g.index ? g.index.count : g.attributes.position.count;
+    const parts = Array.isArray(o.material) ? g.groups.map(gr => ({ mat: mats[gr.materialIndex], start: gr.start, count: Math.min(gr.count, n - gr.start) })).filter(q => q.mat && q.count > 0) : [{ mat: o.material, start: 0, count: n }];
+    for (const q of parts) {
+      const key = home + '|' + cell + '|' + q.mat.uuid + '|' + sig(g) + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
+      let G = groups.get(key); if (!G) groups.set(key, G = { list: [], mat: q.mat, home, cast: o.castShadow, recv: o.receiveShadow });
+      G.list.push({ o, q });
+    }
+  };
+  if (!OFF) {
+    for (const o of scene.children) if (okMesh(o) && !INTERIORS.some(I => I.objs.includes(o))) take(o, hideOut.has(o) ? 'out-hide' : 'out');
+    INTERIORS.forEach((I, i) => { for (const o of I.objs) if (o.parent === scene && okMesh(o)) take(o, 'I' + i); });
+  }
+  const _v = new THREE.Vector3(), _n = new THREE.Matrix3();
+  const build = (G) => {
+    const live = G.list;
+    const names = Object.keys(live[0].o.geometry.attributes);
+    let nv = 0, ni = 0; for (const { o, q } of live) { nv += o.geometry.attributes.position.count; ni += q.count; }
+    const out = {}; for (const k of names) out[k] = new Float32Array(nv * live[0].o.geometry.attributes[k].itemSize);
+    const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let vo = 0, io = 0;
+    for (const { o, q } of live) {
+      const g = o.geometry, M4 = o.matrixWorld, flip = M4.determinant() < 0; _n.getNormalMatrix(M4);
+      const pc = g.attributes.position.count;
+      for (const k of names) { const a = g.attributes[k], s = a.itemSize, d = out[k];
+        if (k === 'position') for (let i = 0; i < pc; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(M4); d[(vo + i) * 3] = _v.x; d[(vo + i) * 3 + 1] = _v.y; d[(vo + i) * 3 + 2] = _v.z; }
+        else if (k === 'normal') for (let i = 0; i < pc; i++) { _v.fromBufferAttribute(a, i).applyMatrix3(_n).normalize(); d[(vo + i) * 3] = _v.x; d[(vo + i) * 3 + 1] = _v.y; d[(vo + i) * 3 + 2] = _v.z; }
+        else if (k === 'tangent') for (let i = 0; i < pc; i++) { _v.set(a.getX(i), a.getY(i), a.getZ(i)).transformDirection(M4); d[(vo + i) * 4] = _v.x; d[(vo + i) * 4 + 1] = _v.y; d[(vo + i) * 4 + 2] = _v.z; d[(vo + i) * 4 + 3] = a.getW(i) * (flip ? -1 : 1); }
+        else d.set(a.array.subarray(0, pc * s), vo * s); }
+      const src = g.index ? g.index.array : null;
+      for (let t = 0; t < q.count; t += 3) { const i0 = src ? src[q.start + t] : q.start + t, i1 = src ? src[q.start + t + 1] : q.start + t + 1, i2 = src ? src[q.start + t + 2] : q.start + t + 2;
+        idx[io++] = vo + i0; if (flip) { idx[io++] = vo + i2; idx[io++] = vo + i1; } else { idx[io++] = vo + i1; idx[io++] = vo + i2; } }
+      vo += pc;
+    }
+    const geo = new THREE.BufferGeometry(); for (const k of names) geo.setAttribute(k, new THREE.BufferAttribute(out[k], live[0].o.geometry.attributes[k].itemSize, live[0].o.geometry.attributes[k].normalized));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
+    return geo;
+  };
+  const MERGED = [];
+  let saved = 0;
+  for (const G of groups.values()) {
+    if (G.list.length < 2) continue;
+    const mesh = new THREE.Mesh(build(G), G.mat); mesh.castShadow = G.cast; mesh.receiveShadow = G.recv; mesh.name = 'merged';
+    mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    G.mesh = mesh; scene.add(mesh); MERGED.push(G); saved += G.list.length - 1;
+  }
+  // 원래 조각: 모든 면이 덩어리에 들어간 조각만 합친다(재질이 여럿인 상자는 재질마다 덩어리가 다르다). 덩어리가 1조각이 되면 풀고 다시 센다
+  let keepMerged = MERGED, full;
+  for (let round = 0; round < 6; round++) {
+    const owners = new Map(); for (const G of keepMerged) for (const e of G.list) owners.set(e.o, (owners.get(e.o) || 0) + 1);
+    full = new Map(); for (const [o, n] of owners) if (n >= (Array.isArray(o.material) ? o.geometry.groups.length : 1)) full.set(o, []);
+    let changed = false;
+    for (const G of keepMerged) { const n0 = G.list.length; G.list = G.list.filter(e => full.has(e.o)); if (G.list.length !== n0) changed = true; }
+    const k2 = keepMerged.filter(G => G.list.length >= 2); if (k2.length !== keepMerged.length) changed = true;
+    for (const G of keepMerged) if (G.list.length < 2) { scene.remove(G.mesh); G.mesh.geometry.dispose(); }
+    keepMerged = k2; if (!changed) break;
+  }
+  for (const G of keepMerged) for (const e of G.list) full.get(e.o).push(G);
+  for (const G of keepMerged) { G.mesh.geometry.dispose(); G.mesh.geometry = build(G); }
+  const snap = new Map(), parked = new Set();
+  const inLists = new Map();   // 덩어리 → 원래 조각이 들어 있던 목록들(OUTDOOR, 안쪽 공간의 intruders·objs)
+  const lists = [OUTDOOR, ...INTERIORS.flatMap(I => [I.intruders, I.objs])];
+  for (const G of keepMerged) for (const { o } of G.list) {
+    if (!parked.has(o)) { parked.add(o); snap.set(o, { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), m: o.material, g: o.geometry, v: o.visible, Gs: full.get(o), L: lists.filter(L => L.includes(o)) }); }
+    const ls = inLists.get(G) || new Set(); for (const L of snap.get(o).L) ls.add(L); inLists.set(G, ls);
+  }
+  for (const G of keepMerged) for (const L of inLists.get(G) || []) L.push(G.mesh);
+  // 원래 조각은 장면에서 떼어 낸다(그리지 않음). 세계 자리(matrixWorld)는 그대로 두어 누르기·벽 살피기·발밑 찾기는 원래 조각으로 한다.
+  // 누르기 층은 덩어리와 같은 것을 같이 쓴다 → 안쪽 공간에 들어가 덩어리가 숨으면(setShown) 원래 조각도 누르기에서 빠진다
+  for (const o of parked) { const S = snap.get(o); o.updateMatrixWorld(true); scene.remove(o); o.layers = S.Gs[0].mesh.layers; }
+  for (const L of lists) for (let i = L.length - 1; i >= 0; i--) if (parked.has(L[i])) L.splice(i, 1);
+  // 하나라도 바뀌면(자리·돌림·크기·재질·모양·보이기) 그 조각을 빼서 따로 그리고, 덩어리는 다시 만든다
+  const dirty = new Set();
+  const unmerge = (o) => {
+    const S = snap.get(o); snap.delete(o); o.userData.__unmerged = true;
+    const top = S.Gs[0].mesh, ly = new THREE.Layers(); ly.mask = top.layers.mask; o.layers = ly;
+    scene.add(o); for (const L of S.L) L.push(o);
+    if (!top.visible) o.visible = false;   // 지금 덩어리가 숨어 있으면 같이 숨긴다
+    for (const G of S.Gs) { G.list = G.list.filter(e => e.o !== o); dirty.add(G); }
+  };
+  const prevSBR = scene.onBeforeRender;
+  scene.onBeforeRender = function (...a) {
+    for (const [o, S] of snap) if (o.visible !== S.v || o.material !== S.m || o.geometry !== S.g || !o.position.equals(S.p) || !o.quaternion.equals(S.q) || !o.scale.equals(S.s)) unmerge(o);
+    if (dirty.size) { for (const G of dirty) { G.mesh.geometry.dispose(); if (G.list.length) G.mesh.geometry = build(G); else { G.mesh.geometry = new THREE.BufferGeometry(); G.mesh.visible = false; } } dirty.clear(); }
+    return prevSBR.apply(this, a);
+  };
+  globalThis.__MERGE = { groups: keepMerged.length, pieces: parked.size, left: () => snap.size };
+  console.debug('조각 합치기:', parked.size, '조각 →', keepMerged.length, '덩어리');
+}
+
 // 버벅임 막기: 처음 보이는 순간 그 재질의 셰이더를 만드느라 멈추지 않게, 시작할 때 모든 안쪽 공간을 한 번 보이게 하고 미리 만들어 둔다(작가님: 문 지날 때 버벅임)
 { for (const I of INTERIORS) for (const o of I.objs) if (!o.isLight) setShown(o, true);
   /* 데우기 나누기(⑤-3, 2026-11-14): 예전에는 한 번에 다 그려 셰이더 300여 개를 만들고 그림을 올리느라 화면이 십몇 초 굳었다(헤드리스 15초 한 덩이).
@@ -6602,9 +7139,10 @@ me.face = view.yaw = 0; if (''.includes("dbg=1")) { window.__dbg = { openCard, p
     if (loadedAll) welcomeReady();
     if (again) { again = false; setTimeout(warmGPU, 50); }
   };
-  manager.onLoad = ((f) => () => { f && f(); loadedAll = true; welcomeSet(.88); setTimeout(warmGPU, 50); })(manager.onLoad);
+  manager.onLoad = ((f) => () => { f && f(); loadedAll = true; if (LATE.held) setTimeout(LATE.go, 300); welcomeSet(.88); setTimeout(warmGPU, 50); })(manager.onLoad);
   LATE.onIdle = () => setTimeout(warmGPU, 50);   /* 뒤에서 받은 IP관·라운지 모델이 다 오면 한 번 더 데운다(그림은 위 manager.onLoad가 다시 불린다) */
-  setTimeout(LATE.go, 40000);   /* 뒤 묶음은 입장 버튼이 켜진 뒤 시작(아래 open). 느린 망에서 첫 묶음과 다투지 않게, 늦어도 40초 뒤엔 시작 */
+  setTimeout(() => { if (!LATE.held) LATE.go(); }, 40000); setTimeout(LATE.go, 120000);
+  animators.push((t, dt, me) => { if (LATE.held && !LATE.open && me && ['court', 'ip', 'lounge'].includes(zoneOf(me.x, me.z))) LATE.go(); });   // 느린 망: 중정·IP관·라운지에 가면 바로 받는다   /* 뒤 묶음은 입장 버튼이 켜진 뒤 시작(아래 open). 느린 망에서 첫 묶음과 다투지 않게, 늦어도 40초 뒤엔 시작 */
   manager.onProgress = ((f) => (u, d, t) => { f && f(u, d, t); if (!loadedAll) welcomeSet(d / t * .85); })(manager.onProgress);
   setTimeout(warmGPU, 8000);   /* 따로 불러오는 그림(바다 결 등)까지 */
   interiorKey = ''; }
@@ -6625,16 +7163,16 @@ me.face = view.yaw = 0; if (''.includes("dbg=1")) { window.__dbg = { openCard, p
   if (ENTRY === 'ip') LATE.go();   // IP관 그림·모델은 원래 뒤에서 받는다 — IP관으로 바로 갈 땐 처음부터 같이 받는다
   let shown = 0, ready = false;
   welcomeSet = (v) => { v = Math.max(shown, Math.min(1, v)); shown = v; fill.style.width = (v * 100).toFixed(1) + '%'; bar.setAttribute('aria-valuenow', String(Math.round(v * 100))); };
-  const open = () => { if (ready) return; ready = true; setTimeout(LATE.go, 300);   /* 입장 버튼이 켜지면 IP관·라운지 묶음을 뒤에서 받기 시작 */ go.setAttribute('aria-disabled', 'false'); go.textContent = '갤러리 입장'; live.textContent = '준비됨'; };
+  const open = (forced) => { if (ready) return; ready = true; if (forced && !loadedAll) LATE.held = true; else setTimeout(LATE.go, 300);   /* 입장 버튼이 켜지면 IP관·라운지 묶음을 뒤에서 받기 시작 */ go.setAttribute('aria-disabled', 'false'); go.textContent = '갤러리 입장'; live.textContent = '준비됨'; };
   welcomeReady = () => { if (ready) return; requestAnimationFrame(() => requestAnimationFrame(() => {   // 데운 뒤 두 프레임 쉬고 켠다
     open(); welcomeSet(1); }));
   };
   const enter = () => { if (!welcomeOpen) return; welcomeOpen = false; W.classList.add('gone'); setTimeout(() => { W.hidden = true; }, 500);
-    if (ENTRY) { const [, pos, yaw] = SUBNAV[ENTRY][0]; jump(pos, yaw); } else walkTo = startWalk; };   // 안내도 섹션 첫 단추(법과 권리 / 물빛 통로)와 같은 자리·방향
+    if (ENTRY) { const s = (SUBNAV[ENTRY] || [])[0], P = PLACES[ENTRY]; jump(s ? s[1] : P.pos, s ? s[2] : P.yaw); } else if (onlinePosterOn() && !location.hash) jump([-13.4, 5.2], 1.47); else walkTo = startWalk; };   // 안내도 섹션 첫 단추(법과 권리 / 물빛 통로)와 같은 자리·방향
   go.addEventListener('click', () => { if (ready) enter(); });
   // 작가님 2026-11-20: 다 받으면 입장 버튼을 누르지 않아도 카드가 사라지고 들어간다(막대가 다 찬 걸 잠깐 보여 준 뒤). 소리는 화면을 처음 누를 때 켜진다
   { let t = 0; const auto = () => { if (ready && welcomeOpen && !t) t = setTimeout(enter, 900); }; const iv = setInterval(() => { auto(); if (!welcomeOpen) clearInterval(iv); }, 200); }
-  setTimeout(() => { if (welcomeOpen) open(); }, 12000);
+  setTimeout(() => { if (welcomeOpen) open(true); }, 12000);   // 강제 열림: 뒤 묶음은 첫 묶음이 다 오면(최적화 2026-11-27)
   if (/[?&]at=/.test('')) enter();   // 점검용 바로 가기(?at=)는 카드 없이
   else setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) {} }, 50);
 }
