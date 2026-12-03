@@ -7,7 +7,7 @@
  "year": 2026,
  "exhibitions": "2026.11.23 – 11.29  나전칠기로 ART하는 法, 갤러리비브, 서울, 대한민국",
  "title_en": "Receipt Rule : 擇 (Choice)",
- "caption_en": "The receipt rule of civil law brought to mind countless passages of choice.\r\n\r\nIn life we stand at endless crossroads. The path we choose decides where we arrive, and whom we come to meet.\r\n\r\nSpaced-out Sea Otter and Gentle Tiger, too, faced many passages. Had either chosen a different one, the two might never have met.\r\n\r\n擇 (taek): a single choice, made among countless possibilities.",
+ "caption_en": "The receipt rule of civil law brought to mind countless passages of choice.\n\nIn life we stand at endless crossroads. The path we choose decides where we arrive, and whom we come to meet.\n\nSpaced-out Sea Otter and Gentle Tiger, too, faced many passages. Had either chosen a different one, the two might never have met.\n\n擇 (taek): a single choice, made among countless possibilities.",
  "material_en": "Traditional Korean najeonchilgi on a wood core (natural mother-of-pearl, lacquer, etc.)",
  "images": {
   "thumb320": "assets/works/HD-2026-021/thumb320.webp",
@@ -41,6 +41,18 @@
    "caption": "",
    "caption_en": "",
    "alt": ""
+  }
+ ],
+ "videos": [
+  {
+   "src": "assets/videos/11a99e15-8c90-4fa0-b762-429f19dd5f78/video.mp4",
+   "poster": "assets/videos/11a99e15-8c90-4fa0-b762-429f19dd5f78/poster.webp",
+   "w": 1080,
+   "h": 1350,
+   "ratio": "4:5",
+   "duration": 12.0,
+   "id": "11a99e15-8c90-4fa0-b762-429f19dd5f78",
+   "title": "test"
   }
  ]
 }
