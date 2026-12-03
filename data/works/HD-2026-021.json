@@ -42,17 +42,5 @@
    "caption_en": "",
    "alt": ""
   }
- ],
- "videos": [
-  {
-   "src": "assets/videos/11a99e15-8c90-4fa0-b762-429f19dd5f78/video.mp4",
-   "poster": "assets/videos/11a99e15-8c90-4fa0-b762-429f19dd5f78/poster.webp",
-   "w": 1080,
-   "h": 1350,
-   "ratio": "4:5",
-   "duration": 12.0,
-   "id": "11a99e15-8c90-4fa0-b762-429f19dd5f78",
-   "title": "test"
-  }
  ]
 }
