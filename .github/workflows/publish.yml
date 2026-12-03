@@ -149,8 +149,9 @@ jobs:
         run: |
           git config user.name "haedal-publish-bot"
           git config user.email "actions@users.noreply.github.com"
-          mkdir -p assets/exhibitions assets/home-video assets/home-hero
-          git add data/ assets/works/ assets/exhibitions/ assets/home-video/ assets/home-hero/ works/w/ sitemap.xml en/ \
+          mkdir -p assets/exhibitions assets/home-video assets/home-hero assets/videos
+          # assets/videos/ = 작품·전시 영상 파일(site_videos). 2026-12-03 이 경로가 빠져 영상 자료만 올라가고 파일은 안 올라갔다
+          git add data/ assets/works/ assets/exhibitions/ assets/home-video/ assets/home-hero/ assets/videos/ works/w/ sitemap.xml en/ \
                   index.html works/index.html press/index.html about/index.html cv/index.html contact/index.html privacy/index.html ip/index.html
           if git diff --cached --quiet; then
             echo "No changes."
