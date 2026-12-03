@@ -391,6 +391,139 @@ def make_video(vid, video_master, out_root):
     return result
 
 
+# ---------- 작품 · 전시 영상 파일(어드민 site_videos, 2026-12) ----------
+# 작품 소개(주로 릴스 9:16) · 전시 홍보 · 가로 애니(16:9, 1~2분)를 홈페이지용으로 굽는다.
+# 홈 히어로 영상과 달리 길이를 자르지 않고 소리를 남긴다. 긴 변 1920 이하, H.264 + AAC, faststart.
+SITE_VIDEO_PIPELINE = "2026-12-03"
+SITE_VIDEO_MAX_MB = 95   # GitHub 파일 한 개 한도(100MB) 아래로. 넘으면 화질을 낮춰 다시 굽는다
+
+
+def _encode_site(src, out, crf, maxrate, hdr):
+    scale = "scale='if(gt(iw,ih),min(1920,iw),-2)':'if(gt(iw,ih),-2,min(1920,ih))'"
+    bufsize = "%dM" % (int(maxrate.rstrip("M")) * 2)
+
+    def run(vf):
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", src, "-sn", "-dn", "-map_metadata", "-1", "-vf", vf, "-fpsmax", "30",
+             "-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-maxrate", maxrate, "-bufsize", bufsize,
+             "-pix_fmt", "yuv420p", "-profile:v", "high",
+             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+             "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", out],
+            check=True, capture_output=True, timeout=1800)
+
+    if hdr:
+        try:
+            run("zscale=tin=%s:pin=bt2020:min=bt2020nc:t=linear:npl=100,format=gbrpf32le,"
+                "zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,%s" % (hdr, scale))
+            return
+        except subprocess.CalledProcessError:
+            print("  HDR 변환 실패 — 변환 없이 인코딩합니다")
+    run(scale)
+
+
+def _video_size(path):
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "stream=width,height:format=duration", "-of", "json", path],
+                             check=True, capture_output=True, timeout=60).stdout
+        info = json.loads(out.decode("utf-8") or "{}")
+        st = (info.get("streams") or [{}])[0]
+        return st.get("width"), st.get("height"), round(float((info.get("format") or {}).get("duration") or 0), 1) or None
+    except Exception:
+        return None, None, None
+
+
+def site_video_ratio(w, h):
+    if not w or not h:
+        return ""
+    r = w / h
+    if abs(r - 9 / 16) < .06:
+        return "9:16"
+    if abs(r - 16 / 9) < .1:
+        return "16:9"
+    if abs(r - 1) < .06:
+        return "1:1"
+    if abs(r - 4 / 5) < .05:
+        return "4:5"
+    return "%d:%d" % (w, h)
+
+
+def make_site_video(vid, video_file, out_root, data_only=False):
+    """영상 하나 → assets/videos/<id>/video.mp4 + poster.webp. 원본·방식이 같으면 전에 만든 것을 그대로 쓴다.
+    data_only 발행에서는 이미 만든 것이 있을 때만 싣는다."""
+    out_dir = os.path.join(out_root, vid)
+    mp4, poster, stamp, meta_p = (os.path.join(out_dir, n) for n in ("video.mp4", "poster.webp", "source.txt", "meta.json"))
+    key = "%s|%s" % (SITE_VIDEO_PIPELINE, s(video_file))
+    rel = "assets/videos/%s/" % vid
+
+    def result():
+        with open(meta_p, encoding="utf-8") as f:
+            m = json.load(f)
+        return {"src": rel + "video.mp4", "poster": rel + "poster.webp", "w": m.get("w"), "h": m.get("h"),
+                "ratio": site_video_ratio(m.get("w"), m.get("h")), "duration": m.get("duration")}
+
+    if all(os.path.exists(p) for p in (mp4, poster, stamp, meta_p)):
+        with open(stamp, encoding="utf-8") as f:
+            if f.read().strip() == key or data_only:
+                return result()
+    if data_only:
+        return None
+    raw = fetch_image_bytes(video_file)
+    if not raw:
+        return None
+    os.makedirs(out_dir, exist_ok=True)
+    src = os.path.join(out_dir, "_src_video")
+    with open(src, "wb") as f:
+        f.write(raw)
+    try:
+        _, hdr = _probe_video(src)
+        for crf, rate in ((21, "6M"), (24, "4M"), (27, "2M")):
+            _encode_site(src, mp4, crf, rate, hdr)
+            mb = os.path.getsize(mp4) / 1e6
+            if mb <= SITE_VIDEO_MAX_MB:
+                break
+            print("  %.0fMB — 너무 커서 화질을 낮춰 다시 굽습니다" % mb)
+        else:
+            raise RuntimeError("영상이 %dMB를 넘습니다 — 더 짧게 잘라 다시 올려 주세요" % SITE_VIDEO_MAX_MB)
+        subprocess.run(["ffmpeg", "-y", "-ss", "0.1", "-i", mp4, "-frames:v", "1", "-quality", "85", poster],
+                       check=True, capture_output=True, timeout=60)
+        w, h, dur = _video_size(mp4)
+        print("  영상 %.1fMB · %sx%s · %s초" % (os.path.getsize(mp4) / 1e6, w, h, dur))
+        write_json(meta_p, {"w": w, "h": h, "duration": dur})
+        with open(stamp, "w", encoding="utf-8") as f:
+            f.write(key + "\n")
+    except Exception:
+        for p in (mp4, poster, stamp, meta_p):
+            if os.path.exists(p):
+                os.remove(p)
+        raise
+    finally:
+        if os.path.exists(src):
+            os.remove(src)
+    return result()
+
+
+def site_video_list(rows, out_root, data_only, used):
+    """site_videos 행들 → 홈페이지 자료에 싣는 목록(순서대로). 만들지 못한 영상은 빼고 알린다."""
+    out = []
+    for v in sorted(rows, key=lambda r: r.get("sort_order") or 0):
+        vid = s(v.get("id"))
+        if not vid or not s(v.get("video_file")):
+            continue
+        used.add(vid)
+        try:
+            made = make_site_video(vid, v.get("video_file"), out_root, data_only)
+        except Exception as e:
+            print("  영상 만들기 실패(%s): %s" % (vid, e))
+            made = None
+        if made:
+            made["id"] = vid
+            if s(v.get("title")):
+                made["title"] = s(v.get("title"))
+            out.append(made)
+    return out
+
+
 def write_json(path, payload):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -473,6 +606,8 @@ def main():
         else:
             sys.exit("home_videos 조회 실패 — 기존 영상을 지우지 않도록 반영을 멈춥니다: %s" % e)
     all_media = sb("work_media_links?select=*&is_public=eq.true&order=sort_order")
+    # 작품 · 전시 영상 파일(어드민 site_videos, 2026-12). 표가 없으면 빈 목록
+    site_videos = sb_optional("site_videos?select=*&is_public=eq.true&deleted_at=is.null&order=sort_order", "site_videos")
     series_rows = sb_optional("series?select=*", "series")
     settings_rows = sb_optional("site_settings?select=key,value", "site_settings")
     # 판매완료 여부(갤러리 빨간 스티커용) — DB 뷰 works_status 의 판정만 쓴다. 가격·다른 상태는 내보내지 않는다
@@ -502,6 +637,14 @@ def main():
     media_of_work = {}
     for m in all_media:
         media_of_work.setdefault(m["work_id"], []).append(m)
+    videos_of_work, videos_of_ex = {}, {}
+    for v in site_videos:
+        if v.get("work_id"):
+            videos_of_work.setdefault(v["work_id"], []).append(v)
+        elif v.get("exhibition_id"):
+            videos_of_ex.setdefault(v["exhibition_id"], []).append(v)
+    site_video_root = os.path.join(os.path.dirname(assets_dir), "videos")
+    used_videos = set()
 
     # 작가가 정한 표시 순서가 있는 작품이 먼저(작은 수부터), 없는 작품은 그 뒤에 최신순.
     # display_order 열이 아직 없으면 모두 최신순(예전과 같음).
@@ -601,6 +744,9 @@ def main():
             detail["photos"] = photos
         if media:
             detail["media"] = media
+        my_videos = site_video_list(videos_of_work.get(w["id"], []), site_video_root, data_only, used_videos)
+        if my_videos:
+            detail["videos"] = my_videos
         write_json(os.path.join(data_dir, "works", no + ".json"), detail)
 
         entry = {
@@ -736,6 +882,9 @@ def main():
             "home_mode": s(e.get("home_mode")) or "auto",
             "home_lead_days": e.get("home_lead_days"),
         })
+        ex_videos = site_video_list(videos_of_ex.get(e["id"], []), site_video_root, data_only, used_videos)
+        if ex_videos:
+            ex_out[-1]["videos"] = ex_videos
         if str(e.get("id")) in cv_hidden:
             ex_out[-1]["cv"] = False   # CV에 안 싣는 전시만 표시(어드민 미리보기와 같게)
     write_json(os.path.join(data_dir, "exhibitions.json"), ex_out)
@@ -888,6 +1037,10 @@ def main():
             for name in os.listdir(ex_assets_dir):
                 if name not in current_ex:
                     _remove_orphan(os.path.join(ex_assets_dir, name), "assets/exhibitions/%s" % name)
+        if os.path.isdir(site_video_root):
+            for name in os.listdir(site_video_root):
+                if name not in used_videos:
+                    _remove_orphan(os.path.join(site_video_root, name), "assets/videos/%s" % name)
         current_hv = {s(v["id"]) for v in hv_out}
         if os.path.isdir(hv_assets_dir):
             for name in os.listdir(hv_assets_dir):
