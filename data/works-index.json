@@ -414,7 +414,7 @@
  },
  {
   "id": "HD-2026-015",
-  "title": "ㄷㅎㅁㄱㅎㅂ",
+  "title": "ㄷㅎㅁㄱ ㅎㅂ",
   "title_en": "CNSTTTN F TH RPBLC F KR",
   "year": 2026,
   "size": "60.6 x 60.6",
@@ -442,7 +442,7 @@
  },
  {
   "id": "HD-2026-013",
-  "title": "바람은 점유",
+  "title": "바람은점유",
   "title_en": "WIND, WISH: Possession",
   "year": 2026,
   "size": "38 × 38",
@@ -491,62 +491,6 @@
    [
     "assets/works/HD-2026-014/thumb700.webp",
     700
-   ]
-  ],
-  "sold": true
- },
- {
-  "id": "HDT-2026-001",
-  "title": "조개배달부 얼빵해달 2026 Limited Edition",
-  "title_en": "Shell Delivery Spaced-out Sea Otter 2026 Limited Edition",
-  "year": 2026,
-  "size": "10 × 9 × 6",
-  "thumb": "assets/works/HDT-2026-001/thumb.webp",
-  "has_audio": false,
-  "series_key": "",
-  "series_order": null,
-  "tw": 448,
-  "th": 560,
-  "thumb_set": [
-   [
-    "assets/works/HDT-2026-001/thumb320.webp",
-    256
-   ],
-   [
-    "assets/works/HDT-2026-001/thumb.webp",
-    448
-   ],
-   [
-    "assets/works/HDT-2026-001/thumb700.webp",
-    560
-   ]
-  ],
-  "sold": true
- },
- {
-  "id": "HDT-2026-002",
-  "title": "조개배달부 얼빵해달 2026 Limited Edition",
-  "title_en": "Shell Delivery Spaced-out Sea Otter 2026 Limited Edition",
-  "year": 2026,
-  "size": "10 × 9 × 6",
-  "thumb": "assets/works/HDT-2026-002/thumb.webp",
-  "has_audio": false,
-  "series_key": "",
-  "series_order": null,
-  "tw": 448,
-  "th": 560,
-  "thumb_set": [
-   [
-    "assets/works/HDT-2026-002/thumb320.webp",
-    256
-   ],
-   [
-    "assets/works/HDT-2026-002/thumb.webp",
-    448
-   ],
-   [
-    "assets/works/HDT-2026-002/thumb700.webp",
-    560
    ]
   ],
   "sold": true
@@ -750,7 +694,7 @@
   "title": "헌법 제10조 행복추구권*",
   "title_en": "Article 10 of the Constitution: The Right to Pursue Happiness*",
   "year": 2026,
-  "size": "31.8 × 31.8",
+  "size": "32 × 32",
   "thumb": "assets/works/HD-2026-005/thumb.webp",
   "has_audio": false,
   "series_key": "",
@@ -778,7 +722,7 @@
   "title": "우주조약",
   "title_en": "Outer Space Treaty",
   "year": 2026,
-  "size": "37.9 × 37.9",
+  "size": "38 × 38",
   "thumb": "assets/works/HD-2026-004/thumb.webp",
   "has_audio": false,
   "series_key": "territory",
@@ -887,7 +831,7 @@
  },
  {
   "id": "HD-2025-004",
-  "title": "nn차적 저작물a",
+  "title": "nn차적 저작물 a",
   "title_en": "nn-th Degree Derivative Works a",
   "year": 2025,
   "size": "15 × 15",
@@ -916,7 +860,7 @@
  {
   "id": "HD-2025-002",
   "title": "안녕! 권리소진의 원칙",
-  "title_en": "HI! Bye! First Sale Doctrine",
+  "title_en": "Hi! Bye! First Sale Doctrine",
   "year": 2025,
   "size": "27.3 × 27.3",
   "thumb": "assets/works/HD-2025-002/thumb.webp",
