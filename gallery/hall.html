@@ -521,6 +521,35 @@ if (TEX_CAP && renderer.capabilities.maxTextureSize > TEX_CAP) { renderer.capabi
   setInterval(() => { if (lostAt && document.visibilityState === 'visible' && performance.now() - lostAt > 4000) { lostAt = 0; again(); } }, 1000); }   // 그래픽 연결 끊김 → 다시 열기(최적화 2026-11-27)
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 const scene = new THREE.Scene();
+
+/* ───────── 겨울 중정(작가님 2026-12-17): 해 질 녘 하늘 + 하늘 전구 줄 + 처마 고드름 전구 + 판넬 산타모자 ───────── */
+// 켜는 때: 전구·하늘은 2027-02-28까지, 모자는 2026-12-31까지. 시험 주소 ?winter=1(늘 켬) / ?winter=0(끔)
+const WINTER_Q = (location.search.match(/[?&]winter=([01])/) || [])[1];
+const WINTER = WINTER_Q ? WINTER_Q === '1' : (TODAY >= '2026-12-17' && TODAY <= '2027-02-28');
+const WINTER_HAT = WINTER_Q ? WINTER_Q === '1' : (TODAY >= '2026-12-17' && TODAY <= '2026-12-31');
+if (WINTER) {
+  // 방 안 빛은 그대로 두고, 중정과 바깥에 있는 면만 자리(월드 좌표)로 가려 저녁빛으로 낮춘다. 전구 빛은 진짜 등 없이 식으로 더한다(가볍다)
+  THREE.ShaderChunk.lights_fragment_end += `
+  {
+    vec3 wP = (vec4(-vViewPosition, 0.0) * viewMatrix).xyz + cameraPosition, wC = cameraPosition;
+    bool inCourt = abs(wP.x) < 10.5 && abs(wP.z) < 9.55;
+    bool camOut = (abs(wC.x) < 10.4 && abs(wC.z) < 9.5) || (abs(wC.x) < 6.0 && wC.z > 9.4 && wC.z < 19.5) || (wC.z > 19.4 && ambientLightColor.b > 2e-5);   // 바깥 마당: 같은 자리에 겹친 IP관 장면과 가리려고 아주 작은 고른 빛을 깃발로 쓴다
+    float topY = abs(wP.x) < 10.3 && wP.z < -9.4 ? 11.9 : (wP.z > 9.5 && abs(wP.x) > 5.9 ? 5.9 : 7.9);
+    bool inHouse = abs(wP.x) < 20.95 && wP.z > -26.95 && wP.z < 19.3 && wP.y < topY;
+    if (inCourt || (camOut && !inHouse)) {
+      reflectedLight.indirectDiffuse *= vec3(.34, .41, .62);
+      reflectedLight.indirectSpecular *= vec3(.34, .41, .62);
+      reflectedLight.directDiffuse *= .05; reflectedLight.directSpecular *= .05;
+      if (abs(wP.x) < 10.5 && abs(wP.z) < 9.55) {
+        vec3 wN = (vec4(normal, 0.0) * viewMatrix).xyz;
+        vec2 q = abs(wP.xz); float oct = max(max(q.x - 7.0, q.y - 6.0), (q.x + q.y - 10.5) * .7071);   // 처마 끝 여덟모까지 거리
+        float canopy = (wP.y < 5.6 ? .62 + .38 * wN.y : .35) * smoothstep(3.6, -1.5, oct) * smoothstep(9.0, 5.0, wP.y);
+        float ice = exp(-max(0.0, abs(oct)) * .55) * exp(-abs(wP.y - 3.2) * .38) * (.75 - .25 * wN.y);
+        reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * vec3(1.0, .60, .27) * (1.55 * canopy + 2.7 * ice + .55 * smoothstep(10.0, 7.5, length(wP - vec3(9.6, 1.6, -8.4)) * 2.2));
+      }
+    }
+  }`;
+}
 const BASE_FOV = coarse ? 75 : 70;   // 1인칭 눈높이(작가님 결정): 화각을 넓혀 좁은 곳도 덜 답답하게
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.15, 400);   // 가까운 면을 0.15 m로: 깊이 정밀도가 세 배 좋아져 겹친 면의 지글거림(z-fighting)이 준다
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -788,6 +817,15 @@ courtLit(M.changho, true);
 /* ───────── 하늘과 빛 ───────── */
 {
   const skyTex = canvasTex(1024, 1024, (g, w, h) => {
+  if (WINTER) {   // 해 질 녘: 위는 짙은 파랑, 지평선 쪽은 살구빛
+    const gr = g.createLinearGradient(0, 0, 0, h); for (const [a, c] of [[0, '#16295c'], [.2, '#213c78'], [.34, '#3e5b98'], [.42, '#7a82b0'], [.475, '#d3a09c'], [.5, '#f0b88c'], [.54, '#8d7f8c'], [1, '#3a4058']]) gr.addColorStop(a, c);
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const r = rng(7);
+    for (let i = 0; i < 26; i++) { const x = r() * w, y = h * (.2 + r() * .26), rr = 40 + r() * 110; g.save(); g.scale(1, .28);
+      for (const dx of [-w, 0, w]) { const c = g.createRadialGradient(x + dx, y / .28, 0, x + dx, y / .28, rr); c.addColorStop(0, 'rgba(232,176,178,.2)'); c.addColorStop(1, 'rgba(232,176,178,0)'); g.fillStyle = c; g.fillRect(x - rr + dx, y / .28 - rr, rr * 2, rr * 2); }
+      g.restore(); }
+    return;
+  }
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#8fb2cf'); gr.addColorStop(.45, '#c4d6e2'); gr.addColorStop(.62, '#e8edef'); gr.addColorStop(1, '#d9d6cf');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     const r = rng(7);
@@ -7051,6 +7089,71 @@ me.face = view.yaw = 0; if (''.includes("dbg=1")) { window.__dbg = { openCard, p
   if (/[?&]at=/.test('')) enter();   // 점검용 바로 가기(?at=)는 카드 없이
   else setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) {} }, 50);
 }
+/* ───────── 겨울 중정: 전구와 산타모자(작가님 2026-12-17) ───────── */
+if (WINTER) {
+  const r = rng(1217), B = [], WIRE = [];   // B: 전구 [x, y, z, 크기]
+  const wire = (pts) => { for (let i = 1; i < pts.length; i++) WIRE.push(...pts[i - 1], ...pts[i]); };
+  // ① 하늘: 로비 위에서 일월오봉단관 벽까지 늘어진 전구 줄
+  for (let i = -8; i <= 8; i++) {
+    const x = i * 1.12, wide = Math.abs(x) > 5.9, ya = 7.7, yb = wide ? 5.95 : 7.5, sag = wide ? .95 : 1.75 + r() * .2, N = 84, pts = [];
+    for (let k = 0; k <= N; k++) { const t = k / N, p = [x, ya + (yb - ya) * t - sag * 4 * t * (1 - t), -9.2 + 18.45 * t]; pts.push(p); if (k && k < N) B.push([p[0] + (r() - .5) * .03, p[1] - .04, p[2], 1]); }
+    wire(pts);
+  }
+  // ② 처마 끝: 길이가 제각각인 고드름 전구
+  const oct = [[-4.5, -6], [4.5, -6], [7, -3.5], [7, 3.5], [4.5, 6], [-4.5, 6], [-7, 3.5], [-7, -3.5]], LEN = [.34, .62, .46, .82, .4, .7];
+  let n = 0;
+  oct.forEach((a, i) => { const b = oct[(i + 1) % 8], L = Math.hypot(b[0] - a[0], b[1] - a[1]), c = Math.round(L / .17);
+    for (let k = 0; k < c; k++) { const t = (k + .5) / c, x = (a[0] + (b[0] - a[0]) * t) * .985, z = (a[1] + (b[1] - a[1]) * t) * .985, len = LEN[n++ % 6] * (.92 + r() * .16), y0 = 3.52;
+      wire([[x, y0, z], [x, y0 - len, z]]); for (let y = .05; y < len; y += .105) B.push([x, y0 - y, z, .72]); } });
+  const pos = new Float32Array(B.length * 3), sz = new Float32Array(B.length), ph = new Float32Array(B.length);
+  B.forEach((b, i) => { pos.set(b.slice(0, 3), i * 3); sz[i] = b[3]; ph[i] = r(); });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aS', new THREE.BufferAttribute(sz, 1)); geo.setAttribute('aP', new THREE.BufferAttribute(ph, 1));
+  const uT = { value: 0 }, uH = { value: 800 };
+  const bulbs = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: { uT, uH }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false,
+    vertexShader: `uniform float uT, uH; attribute float aS, aP; varying float vK;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        float px = .46 * aS * projectionMatrix[1][1] * uH * .5 / max(.2, -mv.z); gl_PointSize = clamp(px, 6.5, 130.0);
+        vK = (.78 + .22 * sin(uT * (.5 + aP * .7) + aP * 40.0)) * clamp(px / 5.0, .45, 1.0); }`,
+    fragmentShader: `varying float vK;
+      void main() { float d = length(gl_PointCoord - .5) * 2.0; if (d > 1.0) discard;
+        float core = smoothstep(.19, .07, d), halo = pow(1.0 - d, 2.6);
+        float a = clamp(core + halo * .62, 0.0, 1.0) * vK;   // 파란 하늘 위에서도 희게 뜨지 않고 노란 전구색으로
+        gl_FragColor = vec4(mix(vec3(1.0, .62, .24), vec3(1.0, .90, .62), core) * a, a * .9);
+      }` }));
+  bulbs.frustumCulled = false; bulbs.renderOrder = 5; scene.add(bulbs);
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(WIRE, 3));
+  const wires = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x17140f, transparent: true, opacity: .7 })); wires.frustumCulled = false; scene.add(wires);
+  const dayFog = scene.fog.color.clone(), duskFog = new THREE.Color(0x4a587c);
+  for (const o of scene.children) if (o.material && !Array.isArray(o.material) && o.material.map && o.material.map.userData.outForest && o.material.isMeshBasicMaterial) o.material.color.multiply(new THREE.Color(.30, .37, .55));
+  const flag = new THREE.AmbientLight(0x0000ff, 0); scene.add(flag);
+  animators.push((t, dt, me) => {
+    const z = zoneOf(me.x, me.z), see = z === 'court' || z === 'lobby' || z === 'outside' || (Math.abs(me.x) < 14 && me.z > -14 && me.z < 14);
+    bulbs.visible = wires.visible = see; scene.fog.color.copy(z === 'court' || z === 'lobby' || z === 'outside' ? duskFog : dayFog);
+    flag.intensity = z === 'outside' ? 1e-4 : 0;
+    uH.value = renderer.domElement.height; if (!reduceMotion) uT.value = t;
+  });
+}
+if (WINTER_HAT) {
+  // ③ 판넬 산타모자: 그림은 그대로 두고 천 모자를 머리 위에 얹는다
+  const red = new THREE.MeshStandardMaterial({ color: 0xd3202c, roughness: .95, emissive: 0x7a0c14, emissiveIntensity: .7, side: THREE.DoubleSide }), white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xc9c2bc, emissiveIntensity: .6 });
+  const hat = new THREE.Group(), RX = .385, RZ = .2;
+  // 몸통: 위로 갈수록 좁아지고 끝이 옆으로 접혀 늘어진다
+  const path = new THREE.CatmullRomCurve3([[0, 0, 0], [.0, .16, 0], [.05, .33, 0], [.17, .45, .01], [.33, .44, .03], [.44, .33, .05]].map(p => new THREE.Vector3(...p)));
+  const U = 40, V = 36, P = [], I = [];
+  for (let i = 0; i <= U; i++) { const t = i / U, c = path.getPointAt(t), tg = path.getTangentAt(t), nx = new THREE.Vector3(tg.y, -tg.x, 0).normalize(), k = Math.pow(1 - t, .8) * .95 + .075, fold = 1 + .035 * Math.sin(t * 26) * t;
+    for (let j = 0; j <= V; j++) { const a = j / V * Math.PI * 2, rx = Math.cos(a) * RX * k * fold, rz = Math.sin(a) * (RZ * k + .02) * fold; P.push(c.x + nx.x * rx, c.y + nx.y * rx, c.z + rz); } }
+  for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) { const a = i * (V + 1) + j, b = a + V + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); hg.setIndex(I); hg.computeVertexNormals(); hat.add(new THREE.Mesh(hg, red));
+  // 털 테두리와 방울: 얼빵해달 몸 가장자리처럼 몽글몽글하게
+  const ball = new THREE.IcosahedronGeometry(1, 3), R2 = rng(5), puff = [];
+  for (let j = 0; j < 30; j++) { const a = j / 30 * Math.PI * 2; for (const y of [-.028, .03]) puff.push([Math.cos(a + y) * (RX + .012), y + (R2() - .5) * .012, Math.sin(a + y) * (RZ + .03), .056 + R2() * .008]); }
+  const end = path.getPointAt(1); for (let j = 0; j < 26; j++) { const y = 1 - 2 * (j + .5) / 26, q = Math.sqrt(1 - y * y), a = j * 2.39996; puff.push([end.x + .02 + Math.cos(a) * q * .055, end.y - .05 + y * .055, end.z + Math.sin(a) * q * .055, .04]); }
+  const im = new THREE.InstancedMesh(ball, white, puff.length), M4 = new THREE.Matrix4(); puff.forEach(([x, y, z, s], i) => im.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(x, y, z))); hat.add(im);
+  const st = scene.children.find(o => o.userData.isStandee); hat.position.set(.075, 1.75 - .15, -.006); hat.rotation.set(.04, 0, -.27);   // 살짝 삐뚤게(작가님 2026-12-17: 그게 더 귀엽다)
+   st.add(hat);
+  st.userData.mesh.material.color.setRGB(.93, .91, .93);   // 저녁빛에 판만 하얗게 뜨지 않게 아주 조금
+}
+
 requestAnimationFrame(frame);
 </script>
 <script src="../assets/stats.js"></script>
