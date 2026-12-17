@@ -343,7 +343,7 @@
  },
  {
   "id": "EX-2026-17",
-  "title": "서울아트쇼",
+  "title": "서울아트쇼  (부스번호 129)",
   "venue": "코엑스, 서울, 대한민국",
   "start_date": "2026-12-23",
   "end_date": "2026-12-27",
@@ -351,7 +351,7 @@
   "type": "아트페어",
   "type_en": "Art Fair",
   "note_public": "",
-  "title_en": "Seoul Art Show",
+  "title_en": "Seoul Art Show (booth 129)",
   "venue_en": "COEX, Seoul, Korea",
   "poster_url": "assets/exhibitions/EX-2026-17/poster.webp",
   "map_url": "https://naver.me/5hua3oQi",
