@@ -2900,6 +2900,7 @@ const HYEON = [], SEATS = [], VISITED = new Set();   // 현판 빛, 앉는 자�
       blob(-4.3, .9, .45, 1.05, .42, 8); blob(6.0, -.4, .45, 1.05, .42, 8);   // 벤치(세로로 놓임)
       blob(standeeSpot.x, standeeSpot.z, .55, .55, .4, 8);                 // 등신대 받침
       if (WINTER) blob(7.9, -8.28, .52, .52, .5, 8);                         // 눈사람
+      if (WINTER && (TODAY <= '2026-12-25' || WINTER_Q)) { blob(-3.15, .12, .52, .46, .5, 7); blob(-2.2, -.95, .46, .46, .5, 7); }   // 선물 상자 둘
       blob(1.25, -3.25, .2, .2, .45, 5);                                   // 이정표
     }, [1, 1], true);
     ao.wrapS = ao.wrapT = THREE.ClampToEdgeWrapping;
@@ -6889,7 +6890,8 @@ function frame() {
   // 누를 거리: 등신대 앞 사진 > 쉬는 자리
   const nearStandee = !WINTER && Math.hypot(me.x - standeeSpot.x, me.z - standeeSpot.z) < 2.4;
   const seat = !nearStandee && SEATS.find(st => Math.hypot(me.x - st.x, me.z - st.z) < 1.4);
-  const want = nearStandee ? ['얼빵해달과 사진 찍기', takePhoto] : seated ? ['일어나기', standUp] : seat ? [seat.label, () => sitAt(seat)] : null;
+  const gift = globalThis.GIFT_NEAR ? GIFT_NEAR() : null;
+  const want = gift ? gift : nearStandee ? ['얼빵해달과 사진 찍기', takePhoto] : seated ? ['일어나기', standUp] : seat ? [seat.label, () => sitAt(seat)] : null;
   if (!want) { if (actFn) setAct(null); } else if (act.textContent !== want[0] || !actFn) setAct(...want);
   stepPaws(dt, moving, (keys.has('shift') ? 4.6 : 2.6) * WALK_K * dt);
   if (!welcomeOpen || ++welcomeTick % 6 === 0) renderFrame();   // 안내 카드 동안은 여섯 번에 한 번만 그린다(폰 발열, 데우기에 자리 내주기)
@@ -7220,6 +7222,408 @@ if (WINTER) {
     return SOUND.winterMusic = { gain, level: (x, z) => { const on = zoneOf(x, z) === 'court'; if (on && !asked && SOUND.on) load(); return on ? 1.8 : 0; } };
   };
   if (SOUND.ctx) SOUND.beds.push(f(SOUND.ctx)); else SOUND.extra.push(f);
+}
+/* ───────── 연말 선물 상자(작가님 2026-12-17): 소나무 꼭대기 자개 눈꽃 + 보자기 상자(문구) + 크리스마스 상자(선물·초대권) ───────── */
+const GIFT = WINTER_Q ? WINTER_Q === '1' : (TODAY >= '2026-12-17' && TODAY <= '2026-12-25');    // 상자는 25일까지
+const GIFT_TICKET = TODAY <= '2026-12-22';                                                      // 초대권은 22일까지
+const GIFT_API = 'https://shinhaedalapi.mycafe24.com/gift/gift.php';                                                                            // 초대권 번호를 주는 서버(비어 있으면 초대권은 나오지 않는다)
+const COURT_SEES = () => { const s = zoneOf(me.x, me.z); return s === 'court' || s === 'lobby' || s === 'outside' || (Math.abs(me.x) < 14 && me.z > -14 && me.z < 14); };
+if (WINTER) {
+  // ① 눈꽃: 검은 테두리 + 보는 각도에 따라 색이 바뀌는 자개 조각
+  const S = [];
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI / 2 + i * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), P = (r, o) => [c * r - s * o, s * r + c * o], q = (r, t) => [Math.cos(t) * r, Math.sin(t) * r], m = a + Math.PI / 6;
+    S.push([P(.05, 0), P(.47, 0)], [q(.13, a), q(.232, m)], [q(.13, a + Math.PI / 3), q(.232, m)]);   // 줄기, 가운데 마름모
+    for (const k of [-1, 1]) S.push([P(.27, 0), P(.385, k * .115)], [P(.375, 0), P(.455, k * .08)]);
+  }
+  // 막대들을 한 덩어리로 합친다(그리기 한 번)
+  const bars = (w, d, zs) => {
+    const P = [], N = [];
+    for (const z of zs) for (const [a, b] of S) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), sh = new THREE.Shape(); sh.absarc(0, 0, w, Math.PI / 2, Math.PI * 1.5); sh.absarc(L, 0, w, -Math.PI / 2, Math.PI / 2);
+      let g = d ? new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 6 }) : new THREE.ShapeGeometry(sh, 6); if (g.index) g = g.toNonIndexed();
+      g.rotateZ(Math.atan2(b[1] - a[1], b[0] - a[0])); g.translate(a[0], a[1], z); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g;
+  };
+  const uT = { value: 0 };
+  const nacre = new THREE.ShaderMaterial({ uniforms: { uT }, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `varying vec3 vL, vV; void main() { vec4 w = vec4(position, 1.0);
+      #ifdef USE_INSTANCING
+        w = instanceMatrix * w;
+      #endif
+      w = modelMatrix * w; vL = w.xyz; vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying vec3 vL, vV; uniform float uT;
+      vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+      void main() {
+        vec2 p = vec2(vL.x * .86 - vL.z * .5, vL.y) * 26.0, i = floor(p), f = fract(p), id = vec2(0.0); float d = 9.0, d2 = 9.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), r = g + h2(i + g) - f; float q = dot(r, r); if (q < d) { d2 = d; d = q; id = i + g; } else if (q < d2) d2 = q; }
+        vec2 r = h2(id + 3.7); float ph = r.x * .75 + dot(vV, normalize(vec3(r.x - .5, r.y - .5, .6))) * 1.5 + vL.y * .5 + uT * .05;
+        vec3 c = .60 + .40 * cos(6.2831 * (ph + vec3(.02, .36, .68))); c = mix(c, vec3(.86, .95, 1.0), .34);
+        float sp = pow(.5 + .5 * sin(uT * (.8 + r.y) + r.x * 40.0), 14.0);
+        gl_FragColor = vec4(c * (.82 + .3 * r.y) + sp * .5 - smoothstep(.10, .0, sqrt(d2) - sqrt(d)) * .10, 1.0);
+      }` });
+  const flake = new THREE.Group(), black = new THREE.MeshStandardMaterial({ color: 0x0c0b0e, roughness: .28, metalness: .1 });
+  const gB = bars(.047, .036, [-.018]), gN = bars(.027, 0, [.0195, -.0195]); flake.add(new THREE.Mesh(gB, black), new THREE.Mesh(gN, nacre)); flake.scale.setScalar(1.25);
+  const glowT = canvasTex(128, 128, (g, w, h) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(225,235,255,.55)'); q.addColorStop(.35, 'rgba(205,205,255,.2)'); q.addColorStop(1, 'rgba(200,210,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); });
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, transparent: true, depthWrite: false, toneMapped: false })); glow.scale.setScalar(2.1);
+  const FX = COURT_PINE.x + .82, FZ = COURT_PINE.z - .17, top = new THREE.Group();
+  top.position.set(FX, 5.6, FZ); top.rotation.y = .5; top.add(flake); glow.position.set(FX - .1, 5.6, FZ - .2);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.018, .028, .85, 8), black); stem.position.set(FX, 4.68, FZ);
+  scene.add(top, glow, stem);
+  // 가지마다 실에 매단 크고 작은 눈꽃(작가님 2026-12-17): [층 가운데 x, y, z, 층 너비] 둘레를 따라
+  const HANG = [], r = rng(1225), SZ = [.52, .26, .4, .2, .46, .32], LINE = [];
+  [[-1.15, 2.05, .35, 1.0, 4], [1.45, 2.45, .55, 1.15, 5], [-.95, 2.95, -.55, 1.05, 4], [1.3, 3.35, -.4, 1.0, 4], [-.4, 3.75, .45, .95, 4], [.85, 4.35, -.2, 1.05, 4]].forEach(([x, y, z, w, n], k) => {
+    for (let i = 0; i < n; i++) {
+      const a = k * 1.1 + (i + (r() - .5) * .5) / n * Math.PI * 2, s = SZ[HANG.length % 6] * (.92 + r() * .16), q = .9 + r() * .12, px = COURT_PINE.x + x + Math.cos(a) * w * q, pz = COURT_PINE.z + z + Math.sin(a) * w * .8 * q, len = .1 + r() * .22, py = y - .02 - len - s * .5;
+      HANG.push([px, py, pz, Math.atan2(Math.cos(a), Math.sin(a)) + (r() - .5) * .9, s]); LINE.push(px, y + .12, pz, px, py + s * .49, pz);
+    }
+  });
+  const hB = new THREE.InstancedMesh(gB, black, HANG.length), hN = new THREE.InstancedMesh(gN, nacre, HANG.length), hO = new THREE.Object3D(), hG = new THREE.BufferGeometry(); hG.setAttribute('position', new THREE.Float32BufferAttribute(LINE, 3));
+  const hL = new THREE.LineSegments(hG, new THREE.LineBasicMaterial({ color: 0xb9c0d0, transparent: true, opacity: .55 }));
+  const swing = (t) => { HANG.forEach(([x, y, z, a, s], i) => { hO.position.set(x, y, z); hO.rotation.y = a + Math.sin(t * (.35 + (i % 5) * .07) + i * 1.7) * .5; hO.scale.setScalar(s); hO.updateMatrix(); hB.setMatrixAt(i, hO.matrix); hN.setMatrixAt(i, hO.matrix); }); hB.instanceMatrix.needsUpdate = hN.instanceMatrix.needsUpdate = true; };
+  swing(0); hB.frustumCulled = hN.frustumCulled = false; scene.add(hB, hN, hL);
+  animators.push((t) => { if (!reduceMotion) { uT.value = t; top.rotation.y = .5 + Math.sin(t * .45) * .42; } const see = COURT_SEES(); for (const o of [top, glow, stem, hB, hN, hL]) o.visible = see; if (see && !reduceMotion) swing(t); });
+}
+
+/* ── 만드는 도구 ── */
+const GK = (() => {
+  const V3 = (...a) => new THREE.Vector3(...a);
+  const mat = (c, k = .4, rough = .75, o = {}) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: rough, ...o });
+  const add = (p, g, m, x = 0, y = 0, z = 0, s) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (s) Array.isArray(s) ? o.scale.set(...s) : o.scale.setScalar(s); p.add(o); return o; };
+  const SPH = new THREE.SphereGeometry(1, 36, 26), cyl = (a, b, h, n = 36) => new THREE.CylinderGeometry(a, b, h, n), tor = (R, r, arc = Math.PI * 2) => new THREE.TorusGeometry(R, r, 14, 48, arc);
+  const tube = (pts, r, n = 30) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V3(...p))), n, r, 12);
+  // 둥근 네모: 공을 네모에 가깝게 부풀린 것(이음매가 없다)
+  const sbox = (w, h, d, n = 9, seg = 64, fn) => {
+    const g = new THREE.SphereGeometry(1, seg, Math.round(seg * .75)), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = Math.pow(Math.abs(x) ** n + Math.abs(y) ** n + Math.abs(z) ** n, -1 / n);
+      let q = [x * k * w / 2, y * k * h / 2, z * k * d / 2]; if (fn) q = fn(...q); p.setXYZ(i, ...q);
+    }
+    g.computeVertexNormals(); return g;
+  };
+  // 천 띠: 가운데 줄과 폭으로
+  const strip = (fnP, n, wFn, side, wave = 0) => {
+    const P = [], I = [], UV = [], J = 10;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, c = fnP(t), w = wFn(t), up = V3().subVectors(fnP(Math.min(1, t + .01)), fnP(Math.max(0, t - .01))).normalize().cross(side).normalize();
+      for (let j = 0; j <= J; j++) { const u = j / J - .5, b = wave * Math.sin(u * 13 + t * 3) * w; P.push(c.x + side.x * u * w + up.x * b, c.y + side.y * u * w + up.y * b, c.z + side.z * u * w + up.z * b); UV.push(t, j / J); }
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < J; j++) { const a = i * (J + 1) + j, b = a + J + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+  };
+  // 리본 고리
+  const loop = (a, L, H, w0, w1, y0, tilt, wave) => {
+    const d = V3(Math.cos(a), 0, Math.sin(a)), sd = V3(-Math.sin(a), 0, Math.cos(a)), e = t => (1 - Math.cos(t * Math.PI * 2)) / 2;
+    return strip(t => V3(d.x * L * e(t), y0 + tilt * e(t) + H * Math.sin(t * Math.PI * 2) * Math.pow(e(t), .6), d.z * L * e(t)), 44, t => w0 + (w1 - w0) * Math.pow(e(t), .8), sd, wave);
+  };
+  return { V3, mat, add, SPH, cyl, tor, tube, sbox, strip, loop };
+})();
+/* ── 크리스마스 상자의 선물 열 가지: 앞은 +z, 바닥 y=0, 키 약 0.55 m ── */
+const GIFT_TOYS = !GIFT ? [] : (() => {
+  const { V3, mat, add, SPH, cyl, tor, tube, sbox, strip } = GK;
+  const eye = new THREE.MeshStandardMaterial({ color: 0x17120f, roughness: .2 }), glint = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), wht = mat(0xffffff, .45, .8);
+  const goldM = new THREE.MeshStandardMaterial({ color: 0xffcf4d, emissive: 0xd6901c, emissiveIntensity: .6, roughness: .28, metalness: .3 }), blush = mat(0xf59a94, .6, 1);
+  const cRed = mat(0xd6212e, .45), cGrn = mat(0x1f8a4c, .45), cBlk = mat(0x1d1b22, .2, .4), HP = Math.PI / 2;
+  const eyes = (p, x, y, z, s) => { for (const k of [-1, 1]) { add(p, SPH, eye, k * x, y, z, s); add(p, SPH, glint, k * x + s * .3, y + s * .35, z + s * .82, s * .28); } };
+  const smile = (p, y, z, w) => add(p, tube([[-w, y + w * .45, z - .004], [-w * .5, y, z], [0, y - .004, z + .003], [w * .5, y, z], [w, y + w * .45, z - .004]], .0055), eye);
+  const bow = (p, y, z, s, m) => { for (const k of [-1, 1]) add(p, SPH, m, k * .052 * s, y, z, [.052 * s, .036 * s, .02 * s]).rotation.z = k * .25; add(p, SPH, m, 0, y, z + .008 * s, .02 * s); };
+  const santa = (p, x, y, z, s, rz) => {
+    const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.z = rz; h.scale.setScalar(s); p.add(h);
+    const c = new THREE.CatmullRomCurve3([[0, 0, 0], [0, .1, 0], [.04, .2, 0], [.12, .22, 0], [.17, .16, .01]].map(q => V3(...q))), g = new THREE.TubeGeometry(c, 30, 1, 24), P = g.attributes.position;
+    for (let i = 0; i <= 30; i++) { const o = c.getPointAt(i / 30), r = .125 * Math.pow(1 - i / 30, .75) + .018; for (let j = 0; j <= 24; j++) { const k = i * 25 + j; P.setXYZ(k, o.x + (P.getX(k) - o.x) * r, o.y + (P.getY(k) - o.y) * r, o.z + (P.getZ(k) - o.z) * r); } }
+    g.computeVertexNormals(); add(h, g, cRed); add(h, tor(.128, .032), wht, 0, .005, 0).rotation.x = HP; add(h, SPH, wht, .175, .14, .01, .038);
+  };
+  // 앉은 솜인형 몸
+  const plush = (c, cl) => {
+    const g = new THREE.Group(), f = mat(c, .38, 1), l = mat(cl, .42, 1);
+    add(g, SPH, f, 0, .175, 0, [.135, .15, .12]); add(g, SPH, l, 0, .17, .045, [.092, .105, .085]); add(g, SPH, f, 0, .39, .01, [.152, .138, .135]);
+    for (const k of [-1, 1]) { add(g, SPH, f, k * .14, .235, .05, [.048, .085, .05]).rotation.set(-.5, 0, k * .75); add(g, SPH, f, k * .095, .06, .12, [.058, .055, .085]); add(g, SPH, l, k * .095, .062, .2, [.038, .038, .01]); }
+    return { g, f, l };
+  };
+  const bear = () => {
+    const { g, f, l } = plush(0xb9783f, 0xf0d2a2);
+    for (const k of [-1, 1]) { add(g, SPH, f, k * .112, .5, 0, [.052, .052, .034]); add(g, SPH, l, k * .112, .5, .022, [.032, .032, .018]); add(g, SPH, blush, k * .095, .365, .112, [.024, .016, .012]); }
+    add(g, SPH, l, 0, .358, .118, [.058, .046, .042]); add(g, SPH, eye, 0, .377, .158, [.02, .014, .012]); smile(g, .343, .158, .02); eyes(g, .06, .412, .128, .0165); bow(g, .268, .125, 1.15, cRed); return g;
+  };
+  const rudolph = () => {
+    const { g, f, l } = plush(0x9b5f36, 0xecd0a8), an = mat(0x5f3d22, .4, .9);
+    for (const k of [-1, 1]) {
+      add(g, SPH, f, k * .165, .45, 0, [.062, .03, .02]).rotation.z = k * .45;
+      add(g, tube([[k * .06, .5, 0], [k * .085, .57, 0], [k * .13, .62, 0], [k * .135, .68, 0]], .012), an); add(g, tube([[k * .09, .575, 0], [k * .06, .62, 0], [k * .062, .655, 0]], .0105), an); add(g, tube([[k * .125, .615, 0], [k * .17, .63, 0]], .0105, 8), an);
+      for (const q of [[.135, .68], [.062, .655], [.17, .63]]) add(g, SPH, an, k * q[0], q[1], 0, .0125);
+    }
+    add(g, SPH, l, 0, .352, .105, [.076, .056, .058]); add(g, SPH, new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: .9, roughness: .2 }), 0, .38, .168, .033);
+    smile(g, .325, .16, .024); eyes(g, .062, .425, .122, .0175); add(g, tor(.098, .03), cGrn, 0, .275, .015).rotation.x = HP; add(g, sbox(.05, .13, .022, 5, 20), cGrn, .055, .205, .13).rotation.z = .12; return g;
+  };
+  const nutcracker = () => {
+    const g = new THREE.Group(), skin = mat(0xf6cfa8, .42);
+    for (const k of [-1, 1]) {
+      add(g, sbox(.085, .035, .12, 6, 20), cBlk, k * .052, .03, .015); add(g, cyl(.036, .04, .13), cBlk, k * .05, .1, 0); add(g, cyl(.038, .036, .05), wht, k * .05, .185, 0);
+      add(g, cyl(.029, .029, .16), cRed, k * .128, .285, 0).rotation.z = k * .12; add(g, SPH, wht, k * .14, .2, 0, .031); add(g, SPH, goldM, k * .108, .372, 0, [.046, .02, .046]);
+      add(g, tube([[k * .032, .25, .094], [0, .262, .097], [-k * .032, .25, .094]], .003, 8), goldM); for (const y of [.25, .29, .33]) add(g, SPH, goldM, k * .032, y, .093, .0095);
+      add(g, SPH, wht, k * .027, .43, .08, [.032, .012, .014]).rotation.z = -k * .25; add(g, SPH, blush, k * .05, .442, .062, [.016, .013, .01]); add(g, sbox(.03, .008, .01, 4, 12), cBlk, k * .03, .488, .074).rotation.z = k * .15; add(g, SPH, wht, k * .076, .445, -.02, [.018, .055, .035]);
+    }
+    add(g, cyl(.095, .085, .19), cRed, 0, .285, 0); add(g, cyl(.09, .09, .024), cBlk, 0, .21, 0); add(g, sbox(.035, .028, .02, 6, 16), goldM, 0, .21, .09);
+    add(g, cyl(.078, .078, .125), skin, 0, .435, 0); add(g, sbox(.135, .075, .06, 5, 24), wht, 0, .385, .055); add(g, sbox(.07, .026, .02, 5, 16), cBlk, 0, .405, .084); add(g, sbox(.056, .014, .02, 8, 16), wht, 0, .406, .087);
+    add(g, SPH, skin, 0, .45, .084, .013); eyes(g, .03, .468, .071, .0105);
+    add(g, cyl(.088, .08, .15), cBlk, 0, .572, 0); add(g, cyl(.083, .083, .018), goldM, 0, .505, 0); add(g, cyl(.06, .062, .006), cBlk, 0, .5, .05); add(g, SPH, goldM, 0, .565, .084, [.026, .026, .01]); add(g, SPH, cRed, 0, .675, .03, [.022, .05, .022]); return g;
+  };
+  const globe = () => {
+    const g = new THREE.Group(), w = mat(0x7a4526, .35, .5), sn = mat(0xffffff, .6, 1), r = rng(4);
+    add(g, cyl(.15, .175, .07), w, 0, .035, 0); add(g, cyl(.152, .152, .014), goldM, 0, .075, 0); add(g, new THREE.SphereGeometry(.186, 40, 20, 0, 6.2832, 2.17, .97), sn, 0, .255, 0); add(g, cyl(.152, .152, .008), sn, 0, .15, 0); const k0 = new THREE.Group(); k0.position.y = -.055; g.add(k0);
+    for (const [x, z, s] of [[.055, -.03, 1], [-.1, -.07, .62]]) { for (let i = 0; i < 3; i++) add(k0, new THREE.ConeGeometry((.068 - i * .016) * s, .085 * s, 20), cGrn, x, .205 + (.06 + i * .045) * s, z); add(k0, SPH, goldM, x, .205 + .2 * s, z, .013 * s); }
+    add(k0, SPH, sn, -.045, .235, .05, .036); add(k0, SPH, sn, -.045, .288, .05, .026); for (const k of [-1, 1]) add(k0, SPH, eye, -.045 + k * .008, .293, .073, .0035);
+    add(k0, new THREE.ConeGeometry(.005, .02, 8), mat(0xf08a2c), -.045, .287, .082).rotation.x = HP; add(k0, tor(.023, .007), cRed, -.045, .266, .05).rotation.x = HP;
+    for (let i = 0; i < 46; i++) { const a = r() * 6.28, u = r() * 2 - 1, q = .165 * Math.cbrt(r()), s = Math.sqrt(1 - u * u), y = .255 + u * q; if (y > .17) add(g, SPH, sn, Math.cos(a) * s * q, y, Math.sin(a) * s * q, .0042); }
+    add(g, SPH, new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, transparent: true, opacity: .24, envMapIntensity: 5, depthWrite: false }), 0, .255, 0, .19).renderOrder = 3;
+    const hi = add(g, SPH, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false }), -.085, .345, .135, [.034, .018, .006]); hi.rotation.z = .7; hi.renderOrder = 4;
+    g.scale.setScalar(1.2); return g;
+  };
+  const wand = () => {
+    const g = new THREE.Group(), h = new THREE.Group(), pk = mat(0xff8fc0, .5, .4), lv = mat(0xc9b2ff, .5, .4, { side: THREE.DoubleSide });
+    const star = (R, r, d) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = HP + i * Math.PI / 5, q = i % 2 ? r : R; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); const e = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: R * .13, bevelThickness: R * .12, bevelSegments: 5 }); e.translate(0, 0, -d / 2); return e; };
+    h.rotation.z = -.28; h.position.set(-.07, 0, 0); g.add(h); add(h, cyl(.013, .016, .36), wht, 0, .19, 0); for (let i = 0; i < 7; i++) add(h, tor(.0155, .0045), pk, 0, .05 + i * .045, 0).rotation.x = HP + .35;
+    add(h, SPH, goldM, 0, .01, 0, .026); add(h, star(.135, .064, .03), goldM, 0, .48, 0); add(h, star(.078, .037, .062), pk, 0, .48, 0); add(h, SPH, lv, 0, .48, .045, .02);
+    for (const k of [-1, 1]) { add(h, SPH, lv, k * .062, .365, .015, [.062, .036, .018]).rotation.z = k * .35; add(h, strip(t => V3(k * (.01 + .1 * t), .355 - .17 * t, .02 + .02 * Math.sin(t * 7)), 20, t => .018 + .026 * t, V3(1, .25 * k, 0).normalize()), lv); }
+    add(h, SPH, pk, 0, .365, .03, .021); for (const [x, y, s] of [[.2, .58, .026], [-.16, .47, .02], [.17, .33, .018]]) add(g, star(1, .42, .5), goldM, x, y, 0, s); return g;
+  };
+  const robot = () => {
+    const g = new THREE.Group(), b = mat(0x3f86e0, .42, .35), s = mat(0xcfd8e6, .4, .3), y = mat(0xffc93c, .5, .4), cy = new THREE.MeshBasicMaterial({ color: 0x7ff2ff, toneMapped: false });
+    for (const k of [-1, 1]) {
+      add(g, sbox(.09, .05, .13, 7, 24), cRed, k * .062, .028, .01); add(g, cyl(.028, .028, .08), s, k * .062, .085, 0); add(g, cyl(.024, .024, .13), s, k * .162, .235, 0).rotation.z = k * .3; add(g, SPH, b, k * .135, .292, 0, .036);
+      add(g, tor(.027, .012, 4.6), cRed, k * .186, .148, 0).rotation.z = -.75; add(g, cyl(.026, .026, .03), cRed, k * .125, .45, 0).rotation.z = HP; add(g, SPH, cy, k * .045, .458, .088, [.02, .022, .006]);
+    }
+    add(g, sbox(.23, .2, .16, 10, 40), b, 0, .215, 0); add(g, sbox(.16, .11, .02, 10, 30), s, 0, .225, .078); for (const [x, m] of [[-.045, cRed], [0, y], [.045, cGrn]]) add(g, SPH, m, x, .25, .088, [.015, .015, .008]);
+    add(g, tube([[-.05, .195], [-.03, .195], [-.016, .212], [0, .18], [.014, .203], [.03, .195], [.05, .195]].map(q => [q[0], q[1], .09]), .0035, 40), cRed);
+    add(g, cyl(.035, .035, .04), s, 0, .335, 0); add(g, sbox(.23, .17, .16, 8, 40), s, 0, .435, 0); add(g, sbox(.185, .105, .02, 8, 30), cBlk, 0, .445, .078); add(g, tube([[-.025, .42, .09], [0, .412, .091], [.025, .42, .09]], .004, 10), cy);
+    add(g, cyl(.006, .006, .07), s, 0, .55, 0); add(g, SPH, new THREE.MeshStandardMaterial({ color: 0xff4a4a, emissive: 0xff3030, emissiveIntensity: .9 }), 0, .592, 0, .021); return g;
+  };
+  const train = () => {
+    const g = new THREE.Group(), t = new THREE.Group(); t.rotation.y = -.75; t.position.y = .02; g.add(t);
+    const wh = (x, r, z) => { for (const [m, k, w] of [[cBlk, 1, .03], [cRed, .62, .034], [goldM, .2, .04]]) add(t, cyl(r * k, r * k, w), m, x, r, z).rotation.x = HP; };
+    add(t, sbox(.5, .05, .17, 8, 30), cBlk, 0, .1, 0); for (const k of [-1, 1]) { wh(-.15, .075, k * .095); wh(.02, .055, k * .095); wh(.145, .055, k * .095); add(t, sbox(.085, .075, .012, 8, 20), mat(0xffe9a8, .9), -.15, .275, k * .09); }
+    add(t, cyl(.085, .085, .28), cGrn, .085, .215, 0).rotation.z = HP; for (const x of [0, .11]) add(t, cyl(.088, .088, .018), goldM, x, .215, 0).rotation.z = HP; add(t, cyl(.078, .085, .03), cBlk, .238, .215, 0).rotation.z = -HP;
+    add(t, SPH, new THREE.MeshBasicMaterial({ color: 0xffedb0, toneMapped: false }), .25, .235, 0, [.014, .03, .03]); add(t, cyl(.032, .026, .09), cBlk, .17, .335, 0); add(t, cyl(.044, .032, .03), cRed, .17, .385, 0); add(t, SPH, goldM, .06, .305, 0, .036);
+    add(t, sbox(.165, .21, .18, 12, 36), cRed, -.15, .235, 0); add(t, sbox(.215, .03, .225, 8, 30), cGrn, -.15, .355, 0); add(t, new THREE.ConeGeometry(.1, .075, 4), goldM, .27, .065, 0).rotation.y = Math.PI / 4;
+    for (const [x, y, s] of [[.16, .45, .032], [.125, .5, .042], [.07, .56, .052]]) add(t, SPH, wht, x, y, 0, s); g.scale.setScalar(1.05); return g;
+  };
+  const dino = () => {
+    const g = new THREE.Group(), f = mat(0x62b96a, .4, .85), l = mat(0xd9f0b4, .42, .9), o = mat(0xff9a4d, .5, .7);
+    add(g, SPH, f, 0, .165, 0, [.13, .15, .125]); add(g, SPH, l, 0, .16, .045, [.088, .115, .09]); add(g, SPH, f, 0, .375, .03, [.14, .125, .13]); add(g, SPH, f, 0, .345, .115, [.098, .072, .08]);
+    for (const k of [-1, 1]) { add(g, SPH, f, k * .085, .045, .065, [.052, .048, .078]); for (const j of [-1, 0, 1]) add(g, SPH, l, k * .085 + j * .026, .03, .138, .012); add(g, SPH, f, k * .125, .225, .075, [.026, .05, .026]).rotation.set(-.8, 0, k * .4); add(g, SPH, eye, k * .02, .372, .188, .0055); add(g, SPH, blush, k * .1, .338, .125, [.024, .016, .02]); }
+    smile(g, .325, .188, .034); eyes(g, .073, .405, .128, .02); add(g, tube([[0, .1, -.08], [0, .075, -.18], [.02, .07, -.26], [.05, .1, -.32]], .04), f); add(g, SPH, f, .05, .1, -.32, .04); add(g, SPH, f, 0, .1, -.1, [.085, .075, .1]);
+    for (const [y, z, s] of [[.46, -.075, .9], [.385, -.115, 1.1], [.29, -.125, 1], [.2, -.145, 1.1], [.145, -.22, .9]]) add(g, new THREE.ConeGeometry(.034 * s, .065 * s, 16), o, 0, y, z).rotation.x = y < .2 ? -.4 : -1;
+    santa(g, 0, .478, .03, .72, -.18); return g;
+  };
+  const carousel = () => {
+    const g = new THREE.Group(), r = new THREE.Group(), cr = mat(0xfff1dc, .45), pk = mat(0xf49ab8, .5), sky = mat(0x9ad0f0, .5), N = 12;
+    add(g, cyl(.19, .205, .055), cRed, 0, .028, 0); add(g, cyl(.192, .192, .012), goldM, 0, .06, 0); g.add(r); g.userData.spin = r; add(r, cyl(.178, .178, .014), cr, 0, .072, 0); add(r, cyl(.032, .032, .3), goldM, 0, .22, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = i * HP + .5, h = new THREE.Group(), c = [wht, pk, sky, cr][i]; h.position.set(Math.cos(a) * .125, .19 + (i % 2) * .025, Math.sin(a) * .125); h.rotation.y = -a + Math.PI; r.add(h); add(r, cyl(.0045, .0045, .29, 10), goldM, Math.cos(a) * .125, .22, Math.sin(a) * .125);
+      add(h, SPH, c, 0, 0, 0, [.028, .03, .052]); add(h, SPH, c, 0, .04, .05, [.016, .04, .02]).rotation.x = .5; add(h, SPH, c, 0, .07, .078, [.015, .016, .028]);
+      for (const k of [-1, 1]) { add(h, SPH, eye, k * .0135, .075, .078, .0035); for (const z of [.032, -.032]) add(h, SPH, c, k * .016, -.045, z, [.0085, .032, .0095]).rotation.x = z > 0 ? -.55 : .45; }
+      add(h, SPH, goldM, 0, .058, .034, [.007, .042, .014]).rotation.x = .5; add(h, SPH, goldM, 0, -.005, -.06, [.008, .034, .014]); add(h, SPH, cRed, 0, .026, -.002, [.024, .01, .024]);
+    }
+    for (let i = 0; i < N; i++) { const a = i / N * 6.28318, m = [cRed, wht][i % 2]; add(r, new THREE.CylinderGeometry(.02, .205, .13, 4, 1, true, a, 6.28318 / N + .002), m, 0, .435, 0); add(r, SPH, m, Math.sin(a + .262) * .199, .368, Math.cos(a + .262) * .199, [.05, .024, .012]).rotation.y = a + .262; }
+    add(r, cyl(.2, .2, .01), cr, 0, .37, 0); add(r, SPH, goldM, 0, .515, 0, .026); return g;
+  };
+  // 얼빵해달: 작가님 원화를 그대로 솜 넣은 쿠션 인형으로 부풀린다(그림은 자르거나 고치지 않는다)
+  const haedal = () => {
+    // 중정 판넬과 같은 모습으로(작가님 2026-12-17): 같은 그림 재질(빛에 물들지 않는다) + 같은 산타모자 + 검은 둥근 받침. 돌려 봐도 납작하지 않게 살짝만 부풀린다
+    const g = new THREE.Group(), H = .56, W = H * 761 / 1100, nx = 110, ny = 159, Y0 = .03, sd = scene.children.find(o => o.userData.isStandee), k0 = H / 1.75;
+    const fm = sd.userData.mesh.material.clone(), bm = new THREE.MeshBasicMaterial({ map: fm.map, color: 0xd6e8f8, toneMapped: false, alphaTest: .5, side: THREE.DoubleSide }); fm.side = THREE.DoubleSide; fm.toneMapped = sd.userData.mesh.material.toneMapped;
+    bm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= texture2D( map, vMapUv ).a;'); };
+    const A = add(g, new THREE.PlaneGeometry(W, H, nx, ny), fm, 0, Y0 + H / 2, 0), B = add(g, new THREE.PlaneGeometry(W, H, nx, ny), bm, 0, Y0 + H / 2, 0), im = new Image();
+    add(g, cyl(.135, .147, .03, 48), M.ottchil, 0, .015, 0);
+    const hat = sd.children.find(o => o.isGroup); if (hat) { const h = hat.clone(); h.position.multiplyScalar(k0); h.position.y += Y0; h.scale.setScalar(k0); g.add(h); }
+    im.onload = () => {
+      const c = document.createElement('canvas'), w = c.width = nx + 1, h = c.height = ny + 1, q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(im, 0, 0, w, h);
+      const a = q.getImageData(0, 0, w, h).data, D = new Float32Array(w * h), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : D[y * w + x];
+      for (let i = 0; i < w * h; i++) D[i] = a[i * 4 + 3] > 127 ? 1e3 : 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) D[y * w + x] = Math.min(at(x, y), at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.414, at(x + 1, y - 1) + 1.414);
+      for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) D[y * w + x] = Math.min(at(x, y), at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.414, at(x - 1, y + 1) + 1.414);
+      let Z = D.map(d => Math.sqrt(1 - Math.pow(1 - Math.min(1, Math.max(0, d - 2) / 34), 2)) * .05);   // 테두리 두 칸은 앞뒤가 맞붙는 납작한 솔기
+      for (let k = 0; k < 5; k++) { const N = Z.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (D[i] > 2.5) N[i] = (Z[i] * 2 + Z[i - 1] + Z[i + 1] + Z[i - w] + Z[i + w]) / 6; } Z = N; }
+      for (const [o, k] of [[A, 1], [B, -1]]) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Z[i] * k); p.needsUpdate = true; o.geometry.computeVertexNormals(); }
+    };
+    im.src = 'img/standee.webp'; return g;
+  };
+  return [['곰돌이 인형', bear], ['루돌프 인형', rudolph], ['호두까기 병정', nutcracker], ['스노우볼', globe], ['마술봉', wand], ['장난감 로보트', robot], ['장난감 기차', train], ['아기 공룡', dino], ['회전목마 오르골', carousel], ['얼빵해달 미니 스탠드', haedal]];
+})();
+if (GIFT) {
+  const { V3, mat, add, SPH, cyl, sbox, strip, loop } = GK;
+  const LINES = ['세상에 공짜는 없다!', '따뜻한 연말 되세요.', '올해도 참 애썼어요.', '비었습니다. 마음만 받으세요.', '복은 새해에 배송됩니다.', '풀었으면 다시 묶어 주세요.', '사실 보자기가 본체입니다.', '착한 사람 눈에만 보이는 선물입니다.', '다이어트는 내년의 내가 합니다.', '선물은 옆 상자 담당입니다.'];
+  const DIR = [.5, .866], BO = { x: -3.15, z: .12 }, GI = { x: -2.2, z: -.95 }, TOYS = GIFT_TOYS, TW = TOYS.map((_, i) => i === 9 ? .5 : 1);   // 얼빵해달은 조금 드물게
+  const wrapKo = (g, s, w, px) => { g.font = `700 ${px}px ${FONT_B}`; if (g.measureText(s).width <= w) return [s]; const ws = s.split(' '); let best = [s], bw = 1e9; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(g.measureText(a).width, g.measureText(b).width); if (m < bw) { bw = m; best = [a, b]; } } return best; };
+
+  /* ── 보자기 상자 ── */
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe2a53a, emissive: 0x9a5a10, emissiveIntensity: .42, roughness: .32, metalness: .3, side: THREE.DoubleSide, envMapIntensity: 2.2 });
+  // 공단 윤기: 주름의 볼록한 곳은 밝은 금빛, 골은 짙은 호박빛
+  const satin = (m, hi, lo, k) => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    { vec3 sN = normalize(normal); float sA = pow(max(0.0, dot(sN, normalize(vec3(-.35, .72, .6)))), 9.0), sB = pow(max(0.0, dot(sN, normalize(vec3(.6, .35, .72)))), 16.0); totalEmissiveRadiance *= .45 + .75 * smoothstep(-.2, .9, sN.y * .6 + sN.z * .5); totalEmissiveRadiance += vec3(${hi}) * (sA * ${k.toFixed(2)} + sB * ${(k * .5).toFixed(2)}); }`); }; m.customProgramCacheKey = () => 'satin' + hi + k; return m; };
+  satin(gold, '1.0, .78, .36', 0, .62);
+  const bo = new THREE.Group(), boShut = new THREE.Group(), boOpen = new THREE.Group(), BW = .78, BH = .36, BD = .6; bo.add(boShut, boOpen); boOpen.visible = false;
+  add(boShut, sbox(BW, BH, BD, 11, 180, (x, y, z) => {
+    const r = Math.hypot(x / (BW / 2), z / (BD / 2)), a = Math.atan2(z / BD, x / BW); let yy = y + BH / 2;
+    if (y > BH * .42) {   // 윗면: 네 귀에서 매듭으로 모이는 주름
+      const k = Math.max(0, 1 - r); yy += .115 * Math.pow(k, 1.7) + .016 * Math.sin(a * 14 + Math.sin(a * 5) * 1.4) * Math.min(1, k * 2.4) * (1 - Math.pow(k, 5));
+      yy += .02 * Math.exp(-Math.pow((Math.abs(x / BW) - Math.abs(z / BD)) / .035, 2)) * Math.min(1, r * 1.4) * Math.min(1, Math.max(0, 1.5 - r) * 3);
+    } else { const u = Math.abs(x / BW) > Math.abs(z / BD) ? z / BD : x / BW, v = yy / BH, b = .014 * Math.sin((Math.abs(u) * 1.9 + v * .9) * 15) * Math.max(0, Math.min(1, (Math.abs(u) * 2 + v - .75) * 2)); x *= 1 + b; z *= 1 + b; }
+    return [x, yy, z];
+  }), gold);
+  const KY = BH + .1;
+  for (const [a, L, H, w1, ti] of [[.3, .3, .13, .2, .06], [Math.PI - .25, .3, .13, .2, .06], [1.75, .2, .1, .16, .1], [-1.35, .22, .1, .17, .09]]) add(boShut, loop(a, L, H, .045, w1, KY, ti, .022), gold);
+  add(boShut, sbox(.13, .1, .12, 3, 40, (x, y, z) => { const k = 1 + .07 * Math.sin(Math.atan2(z, x) * 5 + y * 30); return [x * k, y, z * k]; }), gold, 0, KY + .045, 0);
+  for (const a of [.95, 2.35]) add(boShut, strip(t => V3(Math.cos(a) * (.03 + .3 * t), KY + .05 + .07 * Math.sin(t * 2.6) - .13 * t * t, Math.sin(a) * (.03 + .3 * t)), 24, t => .045 + .15 * t * (1.25 - .5 * t), V3(-Math.sin(a), 0, Math.cos(a)), .03), gold);
+  // 풀린 모습: 펼쳐진 천 + 오동나무 상자 + 두루마리 문구
+  { const g = new THREE.PlaneGeometry(1.5, 1.36, 60, 60); g.rotateX(-Math.PI / 2); const p = g.attributes.position, c = Math.cos(.78), s = Math.sin(.78);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), X = x * c - z * s, Z = x * s + z * c, r = Math.hypot(X, Z); p.setXYZ(i, X, .015 + Math.max(0, r - .4) * .075 * (1 + Math.sin(Math.atan2(Z, X) * 9 + r * 5)) + .006 * Math.sin(X * 21 + Z * 9), Z); } g.computeVertexNormals(); add(boOpen, g, gold); }
+  const woodM = mat(0xc99b62, .35, .8), woodD = mat(0x8a6238, .3, .9), WB = [.62, .27, .46];
+  for (const k of [-1, 1]) { add(boOpen, new THREE.BoxGeometry(WB[0], WB[1], .025), woodM, 0, .02 + WB[1] / 2, k * WB[2] / 2); add(boOpen, new THREE.BoxGeometry(.025, WB[1], WB[2]), woodM, k * WB[0] / 2, .02 + WB[1] / 2, 0); }
+  add(boOpen, new THREE.BoxGeometry(WB[0], .02, WB[2]), woodD, 0, .035, 0);
+  const lidW = add(boOpen, new THREE.BoxGeometry(WB[0] + .04, .03, WB[2] + .04), woodM, 0, .31, 0);
+  const SW = 1.12, SH = .5, scv = document.createElement('canvas'); scv.width = 1344; scv.height = 600; const sT = new THREE.CanvasTexture(scv); sT.colorSpace = THREE.SRGBColorSpace; sT.anisotropy = maxAniso;
+  const scroll = new THREE.Group(); boOpen.add(scroll); add(scroll, new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: sT, side: THREE.DoubleSide, toneMapped: false }));
+  for (const k of [-1, 1]) { add(scroll, cyl(.02, .02, SH + .1, 16), woodD, k * SW / 2, 0, 0); for (const q of [-1, 1]) add(scroll, SPH, gold, k * SW / 2, q * (SH / 2 + .055), 0, .026); }
+  const paintScroll = (s) => {
+    const g = scv.getContext('2d'), W = 1344, H = 600, r = rng(9); g.fillStyle = '#f6eedb'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(150,120,70,${.05 + r() * .09})`; g.lineWidth = 1 + r(); const x = r() * W, y = r() * H, a = r() * 6.3, l = 8 + r() * 34; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .6, y + Math.sin(a) * l * .3, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    g.strokeStyle = '#c0392b'; g.lineWidth = 5; g.strokeRect(34, 34, W - 68, H - 68); g.fillStyle = '#2b2119'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const ls = wrapKo(g, s, W - 190, 104); ls.forEach((l, i) => g.fillText(l, W / 2, H / 2 + (i - (ls.length - 1) / 2) * 136)); sT.needsUpdate = true;
+  };
+  place(bo, BO.x, .02, BO.z, ...DIR);
+
+  /* ── 크리스마스 상자 ── */
+  const gi = new THREE.Group(), GS = .62, GH = .4, redM = new THREE.MeshStandardMaterial({ color: 0xb3122a, emissive: 0x8a0c1c, emissiveIntensity: .5, roughness: .5 });
+  const ribT = canvasTex(512, 128, (g, W, H) => {
+    g.fillStyle = '#d31629'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = '#f3c765'; g.fillRect(0, 7, W, 3); g.fillRect(0, H - 10, W, 3); g.lineWidth = 4; g.lineCap = g.lineJoin = 'round';
+    const fl = (x, y, r) => { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, P = (q, o) => [x + Math.cos(a) * q - Math.sin(a) * o, y + Math.sin(a) * q + Math.cos(a) * o]; g.beginPath(); g.moveTo(x, y); g.lineTo(...P(r, 0)); for (const k of [-1, 1]) { g.moveTo(...P(r * .55, 0)); g.lineTo(...P(r * .82, k * r * .26)); } g.stroke(); } };
+    fl(70, 64, 36); fl(310, 64, 24); fl(430, 64, 38); g.save(); g.translate(192, 64); g.rotate(Math.PI / 2); g.beginPath(); for (const [a, b, c] of [[-.9, -.25, .42], [-.35, .3, .6], [.2, .85, .78]]) { g.moveTo(0, a * 34); g.lineTo(c * 34, b * 34); g.lineTo(-c * 34, b * 34); g.closePath(); } g.stroke(); g.restore();
+  });
+  ribT.wrapS = ribT.wrapT = THREE.RepeatWrapping;
+  const rib = new THREE.MeshStandardMaterial({ map: ribT, emissiveMap: ribT, emissive: 0xffffff, emissiveIntensity: .42, roughness: .34, side: THREE.DoubleSide, envMapIntensity: 1.6 }), ribR = mat(0xd31629, .42, .34); satin(rib, '1.0, .42, .40', 0, .15); satin(ribR, '1.0, .42, .40', 0, .15);
+  for (const k of [-1, 1]) { add(gi, new THREE.BoxGeometry(GS, GH, .02), redM, 0, GH / 2, k * (GS / 2 - .01)); add(gi, new THREE.BoxGeometry(.02, GH, GS - .04), redM, k * (GS / 2 - .01), GH / 2, 0); } add(gi, new THREE.BoxGeometry(GS - .04, .02, GS - .04), mat(0x5a0a14, .3), 0, .012, 0);
+  const band = (L, rep) => { const g = new THREE.PlaneGeometry(L, .13), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * rep); return g; };
+  const lid = new THREE.Group(), LS = GS + .035, LH = .095; gi.add(lid); lid.position.y = GH; add(lid, sbox(LS, LH, LS, 26, 96), redM, 0, LH / 2 - .02, 0);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = Math.sin(a), c = Math.cos(a); add(gi, band(GH, .8), rib, s * (GS / 2 + .003), GH / 2, c * (GS / 2 + .003)).rotation.set(0, a, Math.PI / 2, 'YXZ'); add(lid, band(LH, .2), rib, s * (LS / 2 + .003), LH / 2 - .02, c * (LS / 2 + .003)).rotation.set(0, a, Math.PI / 2, 'YXZ'); }
+  add(lid, band(LS, 1.2), rib, 0, LH - .0175, 0).rotation.x = -Math.PI / 2; add(lid, band(LS, 1.2), rib, 0, LH - .0165, 0).rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+  const LY = LH - .01; for (const a of [.12, Math.PI - .12]) add(lid, loop(a, .33, .125, .06, .155, LY + .03, .09, .03), rib); add(lid, sbox(.095, .085, .11, 4, 30), ribR, 0, LY + .045, 0);
+  for (const a of [1.0, 2.14]) {
+    const c = Math.cos(a), s = Math.sin(a), g = strip(t => V3(c * .36 * t, LY + .04 + .05 * Math.sin(t * 3) - .055 * t, s * .36 * t), 30, t => .05 + .09 * Math.min(1, t * 2.4), V3(-s, 0, c), .02), p = g.attributes.position;
+    for (let j = 0; j < 11; j++) { const k = 330 + j, u = (Math.abs(j / 10 - .5) * 2 - .5) * .05; p.setXYZ(k, p.getX(k) + c * u, p.getY(k), p.getZ(k) + s * u); } add(lid, g, rib);   // 제비꼬리 끝
+  }
+  place(gi, GI.x, .02, GI.z, ...DIR);
+  solid(BO.x - .4, BO.x + .4, BO.z - .4, BO.z + .4); solid(GI.x - .38, GI.x + .38, GI.z - .38, GI.z + .38);
+
+  /* ── 초대권 그림 ── */
+  const ticketPNG = ({ no, code }) => {
+    const c = document.createElement('canvas'), W = c.width = 760, H = c.height = 1060, g = c.getContext('2d'), F = '"Helvetica Neue", Arial, "Noto Sans KR", sans-serif', X = W * .63, N = `No. ${String(no).padStart(2, '0')}`;
+    g.beginPath(); g.roundRect(0, 0, W, H, 26); g.clip(); g.fillStyle = '#dc1430'; g.fillRect(0, 0, W, H); g.fillStyle = '#0f7a3d'; g.fillRect(X, 0, W - X, H);
+    g.save(); g.translate(X + 46, 40); g.rotate(Math.PI / 2); g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `700 168px ${F}`; g.textBaseline = 'bottom'; g.fillText('15th', 0, 22); g.restore();
+    const tx = (s, x, y, px, w, col) => { g.fillStyle = col; g.font = `${w} ${px}px ${F}`; g.fillText(s, x, y); return g.measureText(s).width; };
+    tx('초대권 증정', 48, 96, 46, 700, '#fff'); ['Seoul', 'Art Show', '2026'].forEach((l, i) => tx(l, 46, 400 + i * 104, 100, 700, '#0d0b0c')); tx('2026.12.23–27', 48, 716, 38, 700, '#fff'); tx('Coex Hall A', 48, 762, 38, 700, '#fff');
+    g.fillStyle = '#fffaf0'; g.fillRect(0, 846, W, H - 846); g.fillStyle = '#1b1715'; for (let x = 22; x < W; x += 30) { g.beginPath(); g.arc(x, 846, 5.5, 0, 7); g.fill(); }
+    const nw = tx(N, 48, 936, 60, 700, '#1b1715'); tx('/ 20', 62 + nw, 936, 34, 500, '#6b625c'); if (code) { g.textAlign = 'right'; tx(code, W - 48, 936, 46, 700, '#1b1715'); g.textAlign = 'left'; } tx('초대권 신청용이에요. 실제 입장권이 아니에요.', 48, 1002, 27, 500, '#6b625c'); return c;
+  };
+
+  /* ── 카드(1080×1920): 지금 중정에서 찍은 장면 + 글 ── */
+  const shotCam = new THREE.PerspectiveCamera(46, 1080 / 1920, .1, 200);
+  const shot = (pos, look) => {
+    const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+    const cf = conf.visible; conf.visible = false; shotCam.position.copy(pos); shotCam.lookAt(look); shotCam.updateMatrixWorld(); renderer.setPixelRatio(1); renderer.setSize(1080, 1920, false); renderer.render(scene, shotCam); c.getContext('2d').drawImage(renderer.domElement, 0, 0);
+    conf.visible = cf; renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); renderFrame(); return c;
+  };
+  const at = (B, f, s, y) => V3(B.x + DIR[0] * f + DIR[1] * s, y, B.z + DIR[1] * f - DIR[0] * s);
+  const dress = (c, big, small) => {
+    const g = c.getContext('2d'), W = 1080, H = 1920, gr = (y0, y1, a, b) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, `rgba(12,14,30,${a})`); q.addColorStop(1, `rgba(12,14,30,${b})`); g.fillStyle = q; g.fillRect(0, y0, W, y1 - y0); };
+    const r = Math.random, C = ['#ffd76a', '#f4c6d6', '#bfe6e4', '#d9d2f7', '#ffffff', '#e8404a'];   // 종이 꽃가루는 선물 얼굴을 가리지 않게 둘레에만
+    for (let i = 0; i < 70; i++) { const x = r() * W, y = 380 + r() * 1250; if (Math.abs(x - 540) < 340 && y > 440 && y < 1500) continue; g.save(); g.translate(x, y); g.rotate(r() * 6.3); g.globalAlpha = .9; g.fillStyle = C[i % 6]; g.fillRect(-13, -7 * r() - 2, 26, 8 + r() * 10); g.restore(); }
+    gr(0, 400, .94, .86); gr(400, 620, .86, 0); gr(H - 420, H, 0, .85); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#ffe2a6'; g.font = `500 44px ${FONT_B}`; g.fillText(small, W / 2, 214); g.fillStyle = '#fff'; wrapKo(g, big, W - 150, 84).forEach((l, i) => g.fillText(l, W / 2, 326 + i * 108));
+    g.font = `700 48px ${FONT_B}`; g.fillText('신해달 갤러리', W / 2, H - 206); g.font = `500 36px ${FONT_B}`; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText('shinhaedal.com/gallery', W / 2, H - 148); return c;
+  };
+
+  /* ── 뜨는 창 ── */
+  const css = document.createElement('style'); css.textContent = '#gift .modal-in{width:min(430px,100%);gap:12px} #gift img{display:block;margin:0 auto;max-width:100%;max-height:66vh;max-height:66dvh;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.5)} #gift .lead{font-size:13.5px;word-break:keep-all;text-wrap:balance} #gift .lead b{color:#ffe2a6} #gift .row>*{border:0;background:var(--hanji);color:var(--lacquer);border-radius:10px;padding:11px 18px;font:inherit;font-weight:500;cursor:pointer;text-decoration:none} #gift .row .ghost{background:none;color:var(--hanji);border:1px solid var(--line)} #gift [hidden]{display:none}'; document.head.append(css);
+  const box = document.createElement('section'); box.className = 'modal'; box.id = 'gift'; box.hidden = true; box.setAttribute('aria-label', '연말 선물');
+  box.innerHTML = '<div class="modal-in"><img alt=""><p class="lead"></p><div class="row"><button class="gSave">이미지 저장</button><a class="gIg ghost" target="_blank" rel="noopener" href="https://www.instagram.com/haedal_space/">인스타그램 열기</a><button class="gMine ghost">내 초대권 보기</button><button class="gClose ghost">닫기</button></div></div>'; document.body.append(box);
+  const Q = (s) => box.querySelector(s); let cur = null;
+  const show = (card) => {
+    cur = card; if (card.c) { card.url = card.c.toDataURL('image/jpeg', .9); card.c = null; } Q('img').src = card.url; Q('img').alt = card.alt; Q('.lead').innerHTML = card.lead; Q('.lead').hidden = !card.lead;
+    Q('.gIg').hidden = !card.ticket; Q('.gMine').hidden = !!(card.ticket || card.bo || !store.get('gift-ticket', null)); box.hidden = false; tip.hidden = true;
+  };
+  const hide = () => { box.hidden = true; }; Q('.gClose').addEventListener('click', hide); box.addEventListener('click', e => { if (e.target === box) hide(); }); addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  Q('.gSave').addEventListener('click', async () => {
+    const name = 'shinhaedal-gift.' + 'jpg', bin = atob(cur.url.split(',')[1]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); const f = new File([u8], name, { type: 'image/jpeg' });
+    try { if (coarse && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.append(a); a.click(); a.remove();
+  });
+  const SAVE = coarse ? '저장이 안 되면 이미지를 길게 누르거나 화면을 캡처해 주세요.' : '';
+  const ticketCard = (T) => {
+    const R = st.gi.toy; if (R) R.visible = false; const bg = shot(at(GI, 2.6, 0, .95), at(GI, 0, 0, 1.2)); if (R) R.visible = true; const c = dress(bg, '서울아트쇼 초대권 당첨!', '신해달 갤러리에서 받았어요'), g = c.getContext('2d'); g.save(); g.translate(540, 960); g.rotate(-.035); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 60; g.shadowOffsetY = 24; g.drawImage(ticketPNG(T), -380, -530); g.restore();
+    return { c, ticket: true, alt: `서울아트쇼 2026 초대권 신청용 티켓 ${T.no}번`, lead: `이 화면을 캡처하거나 저장해서 <b>12월 22일까지</b> 신해달 <b>인스타그램이나 스레드</b>에 댓글이나 DM으로 보내 주세요. 모바일 초대권을 보내 드려요. ${SAVE}` };
+  };
+  Q('.gMine').addEventListener('click', () => { const t = store.get('gift-ticket', null); if (t) show(ticketCard(t)); });
+
+  /* ── 반짝이와 종소리 ── */
+  const NC = 90, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.03, .018), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), NC), cv = [], co = new THREE.Object3D(); conf.frustumCulled = false; conf.visible = false; scene.add(conf);
+  { const C = [0xffd76a, 0xf4c6d6, 0xbfe6e4, 0xd9d2f7, 0xffffff, 0xe8404a], k = new THREE.Color(); for (let i = 0; i < NC; i++) conf.setColorAt(i, k.set(C[i % 6])); }
+  let ct = 9; const burst = (B, y) => { const r = Math.random; cv.length = 0; for (let i = 0; i < NC; i++) { const a = r() * 6.28, s = .4 + r() * 1.1; cv.push([B.x, y, B.z, Math.cos(a) * s, 2 + r() * 2.2, Math.sin(a) * s, r() * 6, r() * 8]); } ct = reduceMotion ? 9 : 0; conf.visible = !reduceMotion; };
+  const chime = (N) => {
+    if (!SOUND.on || !SOUND.ctx) return; const x = SOUND.ctx, t0 = x.currentTime + .02;
+    N.forEach((f, i) => { const s = t0 + i * .09; for (const [m, v] of [[1, .05], [2.76, .014]]) { const o = x.createOscillator(), g = x.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + 1.1); o.connect(g).connect(x.destination); o.start(s); o.stop(s + 1.2); } });
+  };
+
+  /* ── 열기: 접속 한 번에 상자마다 한 번. 다시 누르면 받은 것을 다시 보여 준다 ── */
+  const st = { bo: { t: -1 }, gi: { t: -1 } }; let pend = null, force = {};
+  const pickNew = (key, n, w) => { const last = store.get(key, -1); let i = 0; for (let k = 0; k < 20; k++) { let r = Math.random() * (w ? w.reduce((a, b) => a + b, 0) : n); for (i = 0; i < n - 1; i++) { r -= w ? w[i] : 1; if (r < 0) break; } if (i !== last) break; } store.set(key, i); return i; };
+  const askTicket = async () => {
+    if (force.ticket) return { no: force.ticket, code: 'TEST' }; if (!GIFT_API || !GIFT_TICKET || store.get('gift-ticket', null)) return null;   // 한 번 받은 기기에는 다시 나오지 않는다
+    let k = store.get('gift-key', null); if (!k) { k = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('gift-key', k); }   // 응답이 끊겨도 같은 글자로 다시 물으면 받은 번호를 돌려받는다
+    try { const ac = new AbortController(); setTimeout(() => ac.abort(), 4000); const j = await (await fetch(GIFT_API, { method: 'POST', body: JSON.stringify({ a: 'draw', k }), signal: ac.signal })).json(); if (j && j.ok && j.no) { const T = { no: j.no, code: j.code }; store.set('gift-ticket', T); return T; } } catch (e) {} return null;
+  };
+  const openBo = () => { if (st.bo.card) { show(st.bo.card); return; } if (st.bo.t >= 0) return; st.bo.line = LINES[force.line ?? pickNew('gift-line', LINES.length)]; paintScroll(st.bo.line); st.bo.t = 0; if (globalThis.shStat) shStat('gift_bojagi', ''); };
+  const openGi = async () => {
+    if (st.gi.card) { show(st.gi.card); return; } if (st.gi.t >= 0 || st.gi.wait) return; st.gi.wait = true; const T = await askTicket(); st.gi.wait = false; st.gi.ticket = T; let g;
+    if (T) { const tt = new THREE.CanvasTexture(ticketPNG(T)); tt.colorSpace = THREE.SRGBColorSpace; tt.anisotropy = maxAniso; g = new THREE.Group(); add(g, new THREE.PlaneGeometry(.43, .6), new THREE.MeshBasicMaterial({ map: tt, side: THREE.DoubleSide, toneMapped: false, transparent: true }), 0, .3, 0); }
+    else { const i = force.toy ?? pickNew('gift-toy', TOYS.length, TW); st.gi.name = TOYS[i][0]; g = TOYS[i][1](); }
+    const R = new THREE.Group(); R.add(g); R.scale.setScalar(.001); gi.add(R); st.gi.toy = R; st.gi.inner = g; st.gi.t = 0; if (globalThis.shStat) shStat('gift_xmas', T ? 'ticket' : '');
+  };
+  const go = (B, fn) => () => { if (Math.hypot(me.x - B.x, me.z - B.z) < 2.5) { fn(); return; } const p = at(B, 1.45, 0, 0); walkTo = { x: p.x, z: p.z, stuck: 0, path: findPath(me.x, me.z, p.x, p.z) || [[p.x, p.z]] }; focus = null; hideHint(); pend = { B, fn, t: 0 }; };   // 멀면 걸어가서 연다
+  const hit = (p, w, h, d, title, act) => pickable(add(p, new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 0, h / 2, 0), { title, act });   // 눈에 안 보이는 넉넉한 누름 자리
+  hit(bo, 1.0, .68, .85, '보자기 상자', go(BO, openBo)); hit(gi, .85, .8, .85, '크리스마스 선물 상자', go(GI, openGi));
+  globalThis.GIFT_NEAR = () => {   // 앞에 서면 아래 단추
+    if (!box.hidden) return null; const a = Math.hypot(me.x - BO.x, me.z - BO.z), b = Math.hypot(me.x - GI.x, me.z - GI.z); if (Math.min(a, b) > 2.2) return null;
+    const S = a < b ? st.bo : st.gi; if (S.t >= 0 && !S.card) return null; return a < b ? [S.card ? '문구 다시 보기' : '보자기 풀어 보기', openBo] : [S.card ? '선물 다시 보기' : '선물 상자 열기', openGi];
+  };
+  const cl = (x) => Math.max(0, Math.min(1, x)), ease = (x) => 1 - Math.pow(1 - cl(x), 3), back = (x) => { x = cl(x) - 1; return 1 + 2.4 * x * x * x + 1.4 * x * x; };
+  animators.push((t, dt) => {
+    dt = Math.min(dt, .05); bo.visible = gi.visible = COURT_SEES(); if (!bo.visible) return;
+    if (pend) { pend.t += dt; if (Math.hypot(me.x - pend.B.x, me.z - pend.B.z) < 1.9) { const p = pend; pend = null; walkTo = null; p.fn(); } else if (!walkTo && pend.t > .3) pend = null; }
+    const near = (B) => Math.hypot(me.x - B.x, me.z - B.z) < 4.5 && !reduceMotion;   // 가까이 가면 들썩들썩
+    const hop = (o, off, y0) => { const c = (t + off) % 2.6, k = c < .7 ? Math.sin(c / .7 * Math.PI * 3) * (1 - c / .7) : 0; o.rotation.z = k * .05; o.position.y = y0 + Math.abs(k) * .03; };
+    if (st.bo.t < 0) { if (near(BO)) hop(boShut, 0, 0); }
+    else {
+      const T = st.bo.t += dt, a = ease(T / .45), b = back((T - .45) / .7), l = ease((T - .75) / .7); boShut.rotation.z = 0; boShut.position.y = 0;
+      if (T < .45) boShut.scale.set(1 + a * .12, 1 - a * .55, 1 + a * .12); else if (boShut.visible) { boShut.visible = false; boOpen.visible = true; burst(BO, .45); chime([523, 659, 784]); }
+      boOpen.scale.set(.55 + .45 * b, 1, .55 + .45 * b); lidW.position.set(0, .31 - .13 * l, -.36 * l); lidW.rotation.x = -.95 * l;
+      scroll.position.set(0, .3 + .58 * ease((T - 1) / .8) + (reduceMotion || T < 2 ? 0 : Math.sin((T - 2) * 1.6) * .012), .02); scroll.scale.set(Math.max(.001, back((T - 1) / .8)), Math.max(.001, ease((T - .95) / .5)), 1);
+      if (T > 2.3 && !st.bo.card) { st.bo.card = { c: dress(shot(at(BO, 2.75, 0, 1.12), at(BO, 0, 0, .9)), '보자기를 풀어 보니', '신해달 갤러리에서 받았어요'), bo: true, alt: st.bo.line, lead: SAVE || '다시 접속하면 새 문구가 나와요.' }; show(st.bo.card); }
+    }
+    if (st.gi.t < 0) { if (near(GI) || st.gi.wait) hop(gi, 1.3, .02); }
+    else {
+      const T = st.gi.t += dt, l = ease((T - .25) / .7), R = st.gi.toy, sp = st.gi.inner.userData.spin; gi.rotation.z = 0; gi.position.y = .02;
+      if (T < .25) lid.position.y = GH + Math.abs(Math.sin(T * 38)) * .02; else { lid.position.set(-.12 * l, GH + .42 * Math.sin(l * Math.PI) - .36 * l, -.5 * l); lid.rotation.x = -1.15 * l; }
+      if (T > .3 && !st.gi.pop) { st.gi.pop = true; burst(GI, .55); chime(st.gi.ticket ? [523, 659, 784, 1047, 1319, 1568] : [659, 784, 988, 1319]); }
+      R.scale.setScalar(Math.max(.001, back((T - .35) / .7))); R.position.y = .05 + .5 * ease((T - .35) / .6) + (reduceMotion ? 0 : Math.sin(T * 1.7) * .015); R.rotation.y = T < 2.1 ? (ease((T - .35) / 1.6) - 1) * 6.283 : reduceMotion ? 0 : Math.sin((T - 2.1) * .7) * .55; if (sp && !reduceMotion) sp.rotation.y += dt * .8;
+      if (T > 2.5 && !st.gi.card) { R.rotation.y = 0; R.updateMatrixWorld(true); st.gi.card = st.gi.ticket ? ticketCard(st.gi.ticket) : { c: dress(shot(at(GI, 2.05, 0, .98), at(GI, 0, 0, .94)), st.gi.name, '신해달 갤러리에서 받았어요'), alt: st.gi.name, lead: SAVE || '다시 접속하면 새 선물이 나와요.' }; show(st.gi.card); }
+    }
+    if (ct < 3) {
+      ct += dt; for (let i = 0; i < NC; i++) { const c = cv[i]; c[4] = Math.max(-.8, c[4] - 4.2 * dt); c[3] *= .985; c[5] *= .985; c[0] += c[3] * dt; c[1] = Math.max(.06, c[1] + c[4] * dt); c[2] += c[5] * dt; co.position.set(c[0], c[1], c[2]); co.rotation.set(c[6] + ct * c[7], c[7] + ct * 3, 0); co.scale.setScalar(Math.max(.001, Math.min(1, (3 - ct) * 1.5))); co.updateMatrix(); conf.setMatrixAt(i, co.matrix); } conf.instanceMatrix.needsUpdate = true;
+    } else conf.visible = false;
+  });
+  /*GIFT_TEST*/
 }
 requestAnimationFrame(frame);
 </script>
