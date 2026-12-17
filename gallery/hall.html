@@ -7545,19 +7545,22 @@ if (GIFT) {
   };
 
   /* ── 뜨는 창 ── */
-  const css = document.createElement('style'); css.textContent = '#gift .modal-in{width:min(430px,100%);gap:12px} #gift img{display:block;margin:0 auto;max-width:100%;max-height:66vh;max-height:66dvh;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.5)} #gift .lead{font-size:13.5px;word-break:keep-all;text-wrap:balance} #gift .lead b{color:#ffe2a6} #gift .row>*{border:0;background:var(--hanji);color:var(--lacquer);border-radius:10px;padding:11px 18px;font:inherit;font-weight:500;cursor:pointer;text-decoration:none} #gift .row .ghost{background:none;color:var(--hanji);border:1px solid var(--line)} #gift [hidden]{display:none}'; document.head.append(css);
+  const css = document.createElement('style'); css.textContent = '#gift .modal-in{width:min(430px,100%);gap:12px} #gift img{display:block;margin:0 auto;max-width:100%;max-height:66vh;max-height:66dvh;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.5)} #gift .lead{font-size:13.5px;word-break:keep-all;text-wrap:balance} #gift .gDone{margin:0;text-align:center;font-size:14px;color:#ffe2a6;word-break:keep-all;text-wrap:balance} #gift .lead b{color:#ffe2a6} #gift .row>*{border:0;background:var(--hanji);color:var(--lacquer);border-radius:10px;padding:11px 18px;font:inherit;font-weight:500;cursor:pointer;text-decoration:none} #gift .row .ghost{background:none;color:var(--hanji);border:1px solid var(--line)} #gift [hidden]{display:none}'; document.head.append(css);
   const box = document.createElement('section'); box.className = 'modal'; box.id = 'gift'; box.hidden = true; box.setAttribute('aria-label', '연말 선물');
-  box.innerHTML = '<div class="modal-in"><img alt=""><p class="lead"></p><div class="row"><button class="gSave">이미지 저장</button><a class="gIg ghost" target="_blank" rel="noopener" href="https://www.instagram.com/haedal_space/">인스타그램 열기</a><button class="gMine ghost">내 초대권 보기</button><button class="gClose ghost">닫기</button></div></div>'; document.body.append(box);
+  box.innerHTML = '<div class="modal-in"><img alt=""><p class="lead"></p><p class="gDone" role="status" hidden></p><div class="row"><button class="gSave">이미지 저장</button><a class="gIg ghost" target="_blank" rel="noopener" href="https://www.instagram.com/haedal_space/">인스타그램 열기</a><button class="gMine ghost">내 초대권 보기</button><button class="gClose ghost">닫기</button></div></div>'; document.body.append(box);
   const Q = (s) => box.querySelector(s); let cur = null;
   const show = (card) => {
-    cur = card; if (card.c) { card.url = card.c.toDataURL('image/jpeg', .9); card.c = null; } Q('img').src = card.url; Q('img').alt = card.alt; Q('.lead').innerHTML = card.lead; Q('.lead').hidden = !card.lead;
+    cur = card; if (card.c) { card.url = card.c.toDataURL('image/jpeg', .9); card.c = null; } Q('img').src = card.url; Q('img').alt = card.alt; Q('.lead').innerHTML = card.lead; Q('.lead').hidden = !card.lead; Q('.gDone').hidden = true;
     Q('.gIg').hidden = !card.ticket; Q('.gMine').hidden = !!(card.ticket || card.bo || !store.get('gift-ticket', null)); box.hidden = false; tip.hidden = true;
   };
   const hide = () => { box.hidden = true; }; Q('.gClose').addEventListener('click', hide); box.addEventListener('click', e => { if (e.target === box) hide(); }); addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
   Q('.gSave').addEventListener('click', async () => {
     const name = 'shinhaedal-gift.' + 'jpg', bin = atob(cur.url.split(',')[1]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); const f = new File([u8], name, { type: 'image/jpeg' });
-    try { if (coarse && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.append(a); a.click(); a.remove();
+    // 저장 단추는 공유 창을 열지 않고 JPG 파일로 바로 저장한다(작가님 2026-12-18). 앱 안 브라우저는 파일 저장이 막혀 있어 길게 누르기로 안내한다
+    const say = (t) => { Q('.gDone').textContent = t; Q('.gDone').hidden = false; }, ua = navigator.userAgent;
+    if (/Instagram|Barcelona|Threads|FBAN|FBAV|KAKAOTALK|NAVER\(inapp|Line\//i.test(ua)) { say('이 앱 안에서는 파일로 저장할 수 없어요. 이미지를 길게 누르거나 화면을 캡처해 주세요.'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    say(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? '파일 앱의 다운로드에 저장돼요. 사진 앱에 넣으려면 이미지를 길게 눌러 주세요.' : 'JPG 파일로 저장했어요. 다운로드 폴더에서 볼 수 있어요.');
   });
   const SAVE = coarse ? '저장이 안 되면 이미지를 길게 누르거나 화면을 캡처해 주세요.' : '';
   const ticketCard = (T) => {
