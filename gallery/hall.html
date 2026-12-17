@@ -7517,14 +7517,15 @@ if (GIFT) {
   solid(BO.x - .4, BO.x + .4, BO.z - .4, BO.z + .4); solid(GI.x - .38, GI.x + .38, GI.z - .38, GI.z + .38);
 
   /* ── 초대권 그림 ── */
-  const ticketPNG = ({ no, code }) => {
-    const c = document.createElement('canvas'), W = c.width = 760, H = c.height = 1060, g = c.getContext('2d'), F = '"Helvetica Neue", Arial, "Noto Sans KR", sans-serif', X = W * .63, N = `No. ${String(no).padStart(2, '0')}`;
+  const ticketPNG = ({ code }) => {
+    const c = document.createElement('canvas'), W = c.width = 760, H = c.height = 1060, g = c.getContext('2d'), F = '"Helvetica Neue", Arial, "Noto Sans KR", sans-serif', X = W * .63;
     g.beginPath(); g.roundRect(0, 0, W, H, 26); g.clip(); g.fillStyle = '#dc1430'; g.fillRect(0, 0, W, H); g.fillStyle = '#0f7a3d'; g.fillRect(X, 0, W - X, H);
     g.save(); g.translate(X + 46, 40); g.rotate(Math.PI / 2); g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `700 168px ${F}`; g.textBaseline = 'bottom'; g.fillText('15th', 0, 22); g.restore();
     const tx = (s, x, y, px, w, col) => { g.fillStyle = col; g.font = `${w} ${px}px ${F}`; g.fillText(s, x, y); return g.measureText(s).width; };
     tx('초대권 증정', 48, 96, 46, 700, '#fff'); ['Seoul', 'Art Show', '2026'].forEach((l, i) => tx(l, 46, 400 + i * 104, 100, 700, '#0d0b0c')); tx('2026.12.23–27', 48, 716, 38, 700, '#fff'); tx('Coex Hall A', 48, 762, 38, 700, '#fff');
     g.fillStyle = '#fffaf0'; g.fillRect(0, 846, W, H - 846); g.fillStyle = '#1b1715'; for (let x = 22; x < W; x += 30) { g.beginPath(); g.arc(x, 846, 5.5, 0, 7); g.fill(); }
-    const nw = tx(N, 48, 936, 60, 700, '#1b1715'); tx('/ 20', 62 + nw, 936, 34, 500, '#6b625c'); if (code) { g.textAlign = 'right'; tx(code, W - 48, 936, 46, 700, '#1b1715'); g.textAlign = 'left'; } tx('초대권 신청용이에요. 실제 입장권이 아니에요.', 48, 1002, 27, 500, '#6b625c'); return c;
+    if (code) tx(code, 48, 936, 60, 700, '#1b1715');   // 번호와 장수는 보이지 않게(작가님 2026-12-18). 확인 글자로만 가려낸다
+    tx('초대권 신청용이에요. 실제 입장권이 아니에요.', 48, 1002, 27, 500, '#6b625c'); return c;
   };
 
   /* ── 카드(1080×1920): 지금 중정에서 찍은 장면 + 글 ── */
@@ -7565,7 +7566,7 @@ if (GIFT) {
   const SAVE = coarse ? '저장이 안 되면 이미지를 길게 누르거나 화면을 캡처해 주세요.' : '';
   const ticketCard = (T) => {
     const R = st.gi.toy; if (R) R.visible = false; const bg = shot(at(GI, 2.6, 0, .95), at(GI, 0, 0, 1.2)); if (R) R.visible = true; const c = dress(bg, '서울아트쇼 초대권 당첨!', '신해달 갤러리에서 받았어요'), g = c.getContext('2d'); g.save(); g.translate(540, 960); g.rotate(-.035); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 60; g.shadowOffsetY = 24; g.drawImage(ticketPNG(T), -380, -530); g.restore();
-    return { c, ticket: true, alt: `서울아트쇼 2026 초대권 신청용 티켓 ${T.no}번`, lead: `이 화면을 캡처하거나 저장해서 <b>12월 22일까지</b> 신해달 <b>인스타그램이나 스레드</b>에 댓글이나 DM으로 보내 주세요. 모바일 초대권을 보내 드려요. ${SAVE}` };
+    return { c, ticket: true, alt: `서울아트쇼 2026 초대권 신청용 티켓`, lead: `이 화면을 캡처하거나 저장해서 <b>12월 22일까지</b> 신해달 <b>인스타그램이나 스레드</b>에 댓글이나 DM으로 보내 주세요. 모바일 초대권을 보내 드려요. ${SAVE}` };
   };
   Q('.gMine').addEventListener('click', () => { const t = store.get('gift-ticket', null); if (t) show(ticketCard(t)); });
 
