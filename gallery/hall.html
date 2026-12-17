@@ -2643,7 +2643,7 @@ const HYEON = [], SEATS = [], VISITED = new Set();   // 현판 빛, 앉는 자�
     g.clearRect(0, 0, W, H); g.strokeStyle = 'rgba(43,78,201,.9)'; g.lineWidth = W * .02; g.setLineDash([W * .04, W * .03]); g.beginPath(); g.arc(W / 2, H / 2, W * .44, 0, 7); g.stroke();
     g.setLineDash([]); g.fillStyle = '#2b4ec9'; g.font = `700 ${W * .1}px ${FONT_B}`; g.textAlign = 'center'; g.fillText('사진 찍는 자리', W / 2, H * .55);
   }, { transparent: true, ppm: 300 });
-  mark.rotation.x = -Math.PI / 2; mark.rotation.z = Math.atan2(STANDEE_DIR[0], STANDEE_DIR[1]); mark.position.set(standeeSpot.x - STANDEE_DIR[1] * .85 + STANDEE_DIR[0] * .15, .05, standeeSpot.z + STANDEE_DIR[0] * .85 + STANDEE_DIR[1] * .15); scene.add(mark);   // 얼빵해달 바로 옆(작가님 2026-11-12)
+  mark.rotation.x = -Math.PI / 2; mark.rotation.z = Math.atan2(STANDEE_DIR[0], STANDEE_DIR[1]); mark.position.set(standeeSpot.x - STANDEE_DIR[1] * .85 + STANDEE_DIR[0] * .15, .05, standeeSpot.z + STANDEE_DIR[0] * .85 + STANDEE_DIR[1] * .15); if (!WINTER) scene.add(mark);   // 얼빵해달 바로 옆(작가님 2026-11-12)
   stampMark('court', -2.6, 1.8);
   // 문 옆 현판(작가님: 1인칭 눈높이에서는 문 위가 너무 높아 문 옆으로): 판과 테두리 없이 벽에 얇은 낱글자. 한글 이름 + 아래 작은 영문 한 줄.
   //   문을 바라볼 때 오른쪽 벽, 글 가운데 높이 1.75 m. side: 문 가운데에서 글 가운데까지(0이면 문 위 그대로)
@@ -2899,6 +2899,7 @@ const HYEON = [], SEATS = [], VISITED = new Set();   // 현판 빛, 앉는 자�
       blob(-4.5, -1.6, 1.85, 1.4, .35, 14);                               // 화단
       blob(-4.3, .9, .45, 1.05, .42, 8); blob(6.0, -.4, .45, 1.05, .42, 8);   // 벤치(세로로 놓임)
       blob(standeeSpot.x, standeeSpot.z, .55, .55, .4, 8);                 // 등신대 받침
+      if (WINTER) blob(7.9, -8.28, .52, .52, .5, 8);                         // 눈사람
       blob(1.25, -3.25, .2, .2, .45, 5);                                   // 이정표
     }, [1, 1], true);
     ao.wrapS = ao.wrapT = THREE.ClampToEdgeWrapping;
@@ -6886,7 +6887,7 @@ function frame() {
   if (seated && moving && !walkTo) standUp();
   seatDrop += ((seated ? seated.drop ?? .45 : 0) - seatDrop) * Math.min(1, dt * 3);   // drop < 0: 높은 의자(수영장 안전요원)
   // 누를 거리: 등신대 앞 사진 > 쉬는 자리
-  const nearStandee = Math.hypot(me.x - standeeSpot.x, me.z - standeeSpot.z) < 2.4;
+  const nearStandee = !WINTER && Math.hypot(me.x - standeeSpot.x, me.z - standeeSpot.z) < 2.4;
   const seat = !nearStandee && SEATS.find(st => Math.hypot(me.x - st.x, me.z - st.z) < 1.4);
   const want = nearStandee ? ['얼빵해달과 사진 찍기', takePhoto] : seated ? ['일어나기', standUp] : seat ? [seat.label, () => sitAt(seat)] : null;
   if (!want) { if (actFn) setAct(null); } else if (act.textContent !== want[0] || !actFn) setAct(...want);
@@ -7153,7 +7154,73 @@ if (WINTER_HAT) {
    st.add(hat);
   st.userData.mesh.material.color.setRGB(.93, .91, .93);   // 저녁빛에 판만 하얗게 뜨지 않게 아주 조금
 }
-
+if (WINTER) {
+  // ④ 얼빵해달 옆 눈사람(작가님 2026-12-17): 사진 찍는 자리 대신. 높이 약 1.45 m, 얼빵해달과 같은 쪽을 본다
+  const std = (c, e, k = .25, rough = .9) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: e ?? c, emissiveIntensity: k });
+  const snow = std(0xffffff, 0xc6d2ec, .74, 1), coal = std(0x1b1a20, 0x000000, 0), carrot = std(0xf08a2c, 0x9c4a08, .5), twig = std(0x5b3d28, 0x2a1a0e, .5), knit = std(0x4a68c8, 0x2a4290, .6), pink = new THREE.MeshBasicMaterial({ color: 0xf4b3b0, transparent: true, opacity: .75, depthWrite: false });
+  const man = new THREE.Group(), add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); man.add(o); return o; };
+  const lump = (R, sy, seed) => { const g = new THREE.SphereGeometry(R, 56, 40), p = g.attributes.position, v = new THREE.Vector3();   // 손으로 굴린 눈덩이처럼 아주 조금 울퉁불퉁하게
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).divideScalar(R); const k = 1 + .016 * Math.sin(v.x * 5 + seed) * Math.sin(v.y * 6 + seed * 2) + .011 * Math.sin(v.z * 9 + v.y * 4 + seed) ; p.setXYZ(i, v.x * R * k, v.y * R * k * sy, v.z * R * k); }
+    g.computeVertexNormals(); return g; };
+  const BY = .335, BR = .38, HY = .83, HR = .275;
+  add(lump(BR, .92, 1), snow, 0, BY, 0); add(lump(HR, .95, 4), snow, 0, HY, 0);
+  const on = (R, cy, sy, a, b) => [Math.sin(a) * Math.cos(b) * R, cy + Math.sin(b) * R * sy, Math.cos(a) * Math.cos(b) * R];   // 눈덩이 겉면 자리
+  const dot = new THREE.SphereGeometry(1, 18, 14);
+  const pea = (pos, s) => add(dot, coal, ...pos).scale.setScalar(s);
+  for (const k of [-1, 1]) { pea(on(HR, HY, .95, k * .36, .2), .03);
+    const c = add(new THREE.CircleGeometry(.047, 28), pink, ...on(HR + .012, HY, .95, k * .62, -.1)); c.lookAt(c.position.x * 2, HY + (c.position.y - HY) * 2, c.position.z * 2); }
+  for (let i = -2; i <= 2; i++) pea(on(HR, HY, .95, i * .13, -.4 + i * i * .035), .0125);
+  for (const b of [.42, .12, -.18]) pea(on(BR, BY, .92, 0, b), .023);
+  const nose = add(new THREE.ConeGeometry(.034, .2, 20), carrot, 0, HY + .03, HR + .075); nose.rotation.x = Math.PI / 2 - .26;
+  // 목도리: 목에 한 바퀴, 앞으로 한 가닥
+  const sc = add(new THREE.TorusGeometry(.215, .058, 18, 56), knit, 0, .625, 0); sc.rotation.x = Math.PI / 2; sc.scale.set(1, 1, .95);
+  const tail = new THREE.CatmullRomCurve3([[.1, .63, .2], [.135, .56, .3], [.15, .45, .355], [.155, .33, .375]].map(p => new THREE.Vector3(...p)));
+  const tg = new THREE.TubeGeometry(tail, 24, .05, 14), tp = tg.attributes.position, nn = tg.attributes.normal;   // 납작하게 눌러 천처럼
+  for (let i = 0; i < tp.count; i++) tp.setZ(i, tp.getZ(i) - nn.getZ(i) * .03);
+  tg.computeVertexNormals(); add(tg, knit, 0, 0, 0);
+  for (let i = 0; i < 5; i++) { const f = add(new THREE.CylinderGeometry(.007, .006, .06, 8), knit, .155 + (i - 2) * .019, .305, .376); f.rotation.z = (i - 2) * .07; }
+  // 나뭇가지 팔: 한쪽은 얼빵해달 쪽으로, 한쪽은 손을 흔들듯 위로
+  const stick = (a, b, r0, r1) => { const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), o = add(new THREE.CylinderGeometry(r1, r0, D.length(), 8), twig, 0, 0, 0); o.position.copy(A).addScaledVector(D, .5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()); };
+  for (const [k, up] of [[-1, .36], [1, .3]]) { const E = [k * (k > 0 ? .47 : .56), .46 + up, .1]; stick([k * .3, .46, .05], E, .015, .011); stick(E, [E[0] + k * .07, E[1] + .1, .12], .009, .006); stick(E, [E[0] + k * .1, E[1] + .03, .13], .009, .006); stick(E, [E[0] - k * .01, E[1] + .1, .11], .008, .006); }
+  man.scale.setScalar(1.32); place(man, 7.9, .045, -8.28, ...STANDEE_DIR);   // 더 크게(작가님 2026-12-17)
+  man.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  solid(7.46, 8.34, -8.72, -7.84);
+}
+if (WINTER) {
+  // ⑤ 중정에 내리는 눈(작가님 2026-12-17): 뚫린 하늘 아래로만 내리고 처마 밑에는 들어오지 않는다. 바닥에 쌓이지는 않는다
+  const N = 5200, r = rng(77), P = new Float32Array(N * 3), A = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { P.set([(r() - .5) * 20, r() * 11, (r() - .5) * 18], i * 3); A.set([.45 + r() * .45, r(), .6 + r() * r() * 1.1], i * 3); }   // 빠르기, 흔들림 때, 크기
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aF', new THREE.BufferAttribute(A, 3));
+  const uT = { value: 0 }, uH = { value: 800 };
+  const snowfall = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uT, uH }, transparent: true, depthWrite: false, toneMapped: false,
+    vertexShader: `uniform float uT, uH; attribute vec3 aF; varying float vA;
+      void main() { vec3 p = position; p.y = mod(position.y - uT * aF.x, 11.0);
+        p.x += sin(uT * (.5 + aF.y * .5) + aF.y * 50.0) * .22; p.z += cos(uT * (.4 + aF.y * .4) + aF.y * 31.0) * .18;
+        vec2 q = abs(p.xz); float oct = max(max(q.x - 7.0, q.y - 6.0), (q.x + q.y - 10.5) * .7071);   // 처마 끝 여덟모에서 밖으로 나간 거리
+        float ok = step(oct, max(-.12, (p.y - 4.2) * .9));
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = max(.05, -mv.z), px = .062 * aF.z * projectionMatrix[1][1] * uH * .5 / d;
+        vA = ok * smoothstep(.05, .35, p.y) * smoothstep(11.0, 9.5, p.y) * smoothstep(.5, 1.6, d) * clamp(px / 3.2, .5, 1.0) * .92;
+        gl_PointSize = clamp(px, 3.2, uH * .026); gl_Position = vA > .001 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `varying float vA;
+      void main() { float d = length(gl_PointCoord - .5) * 2.0; gl_FragColor = vec4(.95, .97, 1.0, smoothstep(1.0, .35, d) * vA); }` }));
+  snowfall.frustumCulled = false; snowfall.renderOrder = 6; scene.add(snowfall);
+  animators.push((t, dt, me) => {
+    const z = zoneOf(me.x, me.z);
+    snowfall.visible = z === 'court' || z === 'lobby' || z === 'outside' || (Math.abs(me.x) < 14 && me.z > -14 && me.z < 14);
+    uH.value = renderer.domElement.height; uT.value = t * (reduceMotion ? .35 : 1);   // 움직임 줄이기를 켠 사람에게는 아주 천천히
+  });
+}
+if (WINTER) {
+  // ⑥ 중정에서만 잔잔한 음악(작가님 2026-12-17): 들어오면 서서히 커지고 나가면 서서히 사라진다. '소리 켬/끔'을 따른다. 파일은 중정에 처음 왔을 때 받는다
+  const f = (ctx) => {
+    const gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination); let asked = false;
+    const load = () => { asked = true; fetch('court/court-winter.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then(buf => {
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = .5; s.loopEnd = 80.5; s.connect(gain); gain.gain.value = 0; s.start(); }).catch(() => {}); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) gain.gain.value = 0; });   // 다른 창으로 가면 바로 멎는다
+    return SOUND.winterMusic = { gain, level: (x, z) => { const on = zoneOf(x, z) === 'court'; if (on && !asked && SOUND.on) load(); return on ? 1.8 : 0; } };
+  };
+  if (SOUND.ctx) SOUND.beds.push(f(SOUND.ctx)); else SOUND.extra.push(f);
+}
 requestAnimationFrame(frame);
 </script>
 <script src="../assets/stats.js"></script>
