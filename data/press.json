@@ -110,5 +110,21 @@
   "link_type": "exhibition",
   "linked_exhibition_id": "EX-2026-01",
   "featured": true
+ },
+ {
+  "no": "PR-2026-008",
+  "outlet": "아카이브 연",
+  "outlet_en": "Archive Yeon",
+  "date": "2026-12-21",
+  "title": "날카로운 것들을 조금 더 뭉특하게",
+  "url": "https://www.instagram.com/p/DhMP6qzmOjE/",
+  "quote": "",
+  "image": "",
+  "title_en": "",
+  "quote_en": "",
+  "note_public": "",
+  "link_type": "",
+  "linked_exhibition_id": "",
+  "featured": false
  }
 ]
