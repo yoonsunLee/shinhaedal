@@ -1,5 +1,113 @@
 [
  {
+  "id": "HD-2026-031",
+  "title": "효력발생 : 눈꽃 제1항",
+  "title_en": "",
+  "year": 2026,
+  "size": "27.3 × 27.3",
+  "thumb": "assets/works/HD-2026-031/thumb.webp",
+  "has_audio": false,
+  "series_key": "효력발생",
+  "series_order": null,
+  "tw": 560,
+  "th": 560,
+  "thumb_set": [
+   [
+    "assets/works/HD-2026-031/thumb320.webp",
+    320
+   ],
+   [
+    "assets/works/HD-2026-031/thumb.webp",
+    560
+   ],
+   [
+    "assets/works/HD-2026-031/thumb700.webp",
+    700
+   ]
+  ]
+ },
+ {
+  "id": "HD-2026-032",
+  "title": "효력발생 : 눈꽃 제2항",
+  "title_en": "",
+  "year": 2026,
+  "size": "27.3 × 27.3",
+  "thumb": "assets/works/HD-2026-032/thumb.webp",
+  "has_audio": false,
+  "series_key": "효력발생",
+  "series_order": null,
+  "tw": 560,
+  "th": 560,
+  "thumb_set": [
+   [
+    "assets/works/HD-2026-032/thumb320.webp",
+    320
+   ],
+   [
+    "assets/works/HD-2026-032/thumb.webp",
+    560
+   ],
+   [
+    "assets/works/HD-2026-032/thumb700.webp",
+    700
+   ]
+  ]
+ },
+ {
+  "id": "HD-2026-033",
+  "title": "효력발생 : 반달",
+  "title_en": "",
+  "year": 2026,
+  "size": "22 × 22",
+  "thumb": "assets/works/HD-2026-033/thumb.webp",
+  "has_audio": false,
+  "series_key": "효력발생",
+  "series_order": null,
+  "tw": 560,
+  "th": 560,
+  "thumb_set": [
+   [
+    "assets/works/HD-2026-033/thumb320.webp",
+    320
+   ],
+   [
+    "assets/works/HD-2026-033/thumb.webp",
+    560
+   ],
+   [
+    "assets/works/HD-2026-033/thumb700.webp",
+    700
+   ]
+  ]
+ },
+ {
+  "id": "HD-2026-034",
+  "title": "효력발생 : 초승달",
+  "title_en": "",
+  "year": 2026,
+  "size": "22 × 22",
+  "thumb": "assets/works/HD-2026-034/thumb.webp",
+  "has_audio": false,
+  "series_key": "효력발생",
+  "series_order": null,
+  "tw": 560,
+  "th": 560,
+  "thumb_set": [
+   [
+    "assets/works/HD-2026-034/thumb320.webp",
+    320
+   ],
+   [
+    "assets/works/HD-2026-034/thumb.webp",
+    560
+   ],
+   [
+    "assets/works/HD-2026-034/thumb700.webp",
+    700
+   ]
+  ]
+ },
+ {
   "id": "HD-2026-030",
   "title": "퍼블리시티권",
   "title_en": "Right of Publicity",
@@ -911,113 +1019,5 @@
    ]
   ],
   "sold": true
- },
- {
-  "id": "HD-2026-034",
-  "title": "효력발생 : 초승달",
-  "title_en": "",
-  "year": 2026,
-  "size": "22 × 22",
-  "thumb": "assets/works/HD-2026-034/thumb.webp",
-  "has_audio": false,
-  "series_key": "효력발생",
-  "series_order": null,
-  "tw": 560,
-  "th": 560,
-  "thumb_set": [
-   [
-    "assets/works/HD-2026-034/thumb320.webp",
-    320
-   ],
-   [
-    "assets/works/HD-2026-034/thumb.webp",
-    560
-   ],
-   [
-    "assets/works/HD-2026-034/thumb700.webp",
-    700
-   ]
-  ]
- },
- {
-  "id": "HD-2026-033",
-  "title": "효력발생 : 반달",
-  "title_en": "",
-  "year": 2026,
-  "size": "22 × 22",
-  "thumb": "assets/works/HD-2026-033/thumb.webp",
-  "has_audio": false,
-  "series_key": "효력발생",
-  "series_order": null,
-  "tw": 560,
-  "th": 560,
-  "thumb_set": [
-   [
-    "assets/works/HD-2026-033/thumb320.webp",
-    320
-   ],
-   [
-    "assets/works/HD-2026-033/thumb.webp",
-    560
-   ],
-   [
-    "assets/works/HD-2026-033/thumb700.webp",
-    700
-   ]
-  ]
- },
- {
-  "id": "HD-2026-032",
-  "title": "효력발생 : 눈꽃 제2항",
-  "title_en": "",
-  "year": 2026,
-  "size": "27.3 × 27.3",
-  "thumb": "assets/works/HD-2026-032/thumb.webp",
-  "has_audio": false,
-  "series_key": "효력발생",
-  "series_order": null,
-  "tw": 560,
-  "th": 560,
-  "thumb_set": [
-   [
-    "assets/works/HD-2026-032/thumb320.webp",
-    320
-   ],
-   [
-    "assets/works/HD-2026-032/thumb.webp",
-    560
-   ],
-   [
-    "assets/works/HD-2026-032/thumb700.webp",
-    700
-   ]
-  ]
- },
- {
-  "id": "HD-2026-031",
-  "title": "효력발생 : 눈꽃 제1항",
-  "title_en": "",
-  "year": 2026,
-  "size": "27.3 × 27.3",
-  "thumb": "assets/works/HD-2026-031/thumb.webp",
-  "has_audio": false,
-  "series_key": "효력발생",
-  "series_order": null,
-  "tw": 560,
-  "th": 560,
-  "thumb_set": [
-   [
-    "assets/works/HD-2026-031/thumb320.webp",
-    320
-   ],
-   [
-    "assets/works/HD-2026-031/thumb.webp",
-    560
-   ],
-   [
-    "assets/works/HD-2026-031/thumb700.webp",
-    700
-   ]
-  ]
  }
 ]
