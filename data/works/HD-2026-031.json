@@ -1,0 +1,38 @@
+{
+ "no": "HD-2026-031",
+ "title": "효력발생 : 눈꽃 제1항",
+ "caption": "",
+ "material": "목심나전칠기(천연자개, 옻칠 등)",
+ "size": "27.3 × 27.3",
+ "year": 2026,
+ "exhibitions": "2026.12.23 – 12.27  서울아트쇼  (부스번호 129), 코엑스, 서울, 대한민국",
+ "title_en": "",
+ "caption_en": "",
+ "material_en": "",
+ "images": {
+  "thumb320": "assets/works/HD-2026-031/thumb320.webp",
+  "thumb": "assets/works/HD-2026-031/thumb.webp",
+  "thumb700": "assets/works/HD-2026-031/thumb700.webp",
+  "detail": "assets/works/HD-2026-031/detail.webp",
+  "large": "assets/works/HD-2026-031/large.webp"
+ },
+ "audio": null,
+ "photos": [
+  {
+   "thumb": "assets/works/HD-2026-031/photo0/thumb.webp",
+   "detail": "assets/works/HD-2026-031/photo0/detail.webp",
+   "large": "assets/works/HD-2026-031/photo0/large.webp",
+   "caption": "공간 연출 — 실제 크기 비율로 합성한 이미지예요",
+   "caption_en": "View in a room — Composite image shown at actual scale",
+   "alt": "효력발생 : 눈꽃 제1항 — 공간 연출 합성 이미지"
+  },
+  {
+   "thumb": "assets/works/HD-2026-031/photo1/thumb.webp",
+   "detail": "assets/works/HD-2026-031/photo1/detail.webp",
+   "large": "assets/works/HD-2026-031/photo1/large.webp",
+   "caption": "공간 연출 — 실제 크기 비율로 합성한 이미지예요",
+   "caption_en": "View in a room — Composite image shown at actual scale",
+   "alt": "효력발생 : 눈꽃 제1항 — 공간 연출 합성 이미지"
+  }
+ ]
+}
