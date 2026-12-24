@@ -219,6 +219,17 @@ if(LANG!=='ko') applyLang(LANG, {skipUrl:true});
 
 <script>window.__SH_PAGE = "/404/";</script>
 <script src="/assets/stats.js"></script>
+<script>
+/* 없는 주소로 들어온 경우, 그 주소(경로만)와 어디서 왔는지(사이트 이름만)를 통계에 남긴다(작가님 2026-12-24).
+   ?뒤, #뒤, 방문자를 알아볼 값은 보내지 않는다. 통계가 받지 않는 글자는 바꿔 보낸다(")" → :29) */
+(function(){
+  if(!window.shStat) return;
+  function enc(v){ return v.replace(/[^A-Za-z0-9_\-.\/]/g, function(c){ var e = encodeURIComponent(c); if(e === c) e = '%' + c.charCodeAt(0).toString(16).toUpperCase(); return e.replace(/%/g, ':'); }).slice(0, 64); }
+  var p = location.pathname; try{ p = decodeURI(p); }catch(e){}
+  var from = 'direct'; try{ if(document.referrer) from = new URL(document.referrer).hostname; }catch(e){}
+  shStat('nf_path', enc(p)); shStat('nf_from', enc(from));
+})();
+</script>
 <script src="/assets/site.js"></script>
 </body>
 </html>
