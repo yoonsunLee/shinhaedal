@@ -5586,6 +5586,33 @@ const banners = [];
   const dfmt = e => `${e.start_date.replace(/-/g, '.')} – ${e.end_date.slice(5).replace('-', '.')}`;
   const dday = e => Math.round((Date.parse(e.start_date) - Date.parse(TODAY)) / 864e5);
   const W_ = 2.0, H_ = 4.9, TOP = 5.9, PPM = 240;
+  // 현수막 위 벽등 한 쌍씩: 벽에서 나온 가는 팔과 아래로 숙인 갓, 벽에 번지는 따뜻한 빛, 바닥의 옅은 빛
+  const glowTex = canvasTex(256, 512, (g, w, h) => {
+    const im = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = y / h; let a = 0;
+      for (const cx of [.38, .62]) { const d = (x / w - cx) / (.09 + v * .3); a += Math.exp(-d * d * 1.6) * .5; }
+      a *= Math.min(1, v / .05) * Math.pow(1 - v, 1.25);
+      const e = Math.min(x, w - 1 - x) / (w * .16); if (e < 1) a *= e * e * (3 - 2 * e);
+      const i = (y * w + x) * 4; im.data[i] = 255; im.data[i + 1] = 214; im.data[i + 2] = 158; im.data[i + 3] = Math.min(255, a * 255 + Math.random());
+    }
+    g.putImageData(im, 0, 0);
+  });
+  const floorTex = canvasTex(256, 256, (g, w, h) => { const q = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); q.addColorStop(0, 'rgba(255,214,158,1)'); q.addColorStop(.5, 'rgba(255,214,158,.32)'); q.addColorStop(1, 'rgba(255,214,158,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); });
+  const addM = (map, opacity) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const wallGlow = addM(glowTex, .95), floorGlow = addM(floorTex, .2), bulbM = new THREE.MeshBasicMaterial({ color: 0xffe9c4, toneMapped: false });
+  const bannerLamp = (x, top, w) => {
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(w + 3.4, 6.3), wallGlow); gl.position.set(x, top + .5 - 3.15, 19.575); scene.add(gl);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.6), floorGlow); fl.rotation.x = -Math.PI / 2; fl.position.set(x, .012, 20.6); scene.add(fl);
+    for (const dx of [-.55, .55]) {
+      const lx = x + dx, y = top + .62;
+      boxMM(lx - .05, lx + .05, y - .09, y + .09, 19.55, 19.58, M.steel);                      // 벽 받침
+      boxMM(lx - .012, lx + .012, y - .012, y + .012, 19.57, 20.3, M.steel);                   // 팔
+      const hd = new THREE.Group(); hd.position.set(lx, y - .06, 20.32); hd.rotation.x = .42; scene.add(hd);   // 갓: 현수막 쪽으로 숙인다
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(.045, .1, .2, 20, 1, false), M.steel); hd.add(sh);
+      const bu = new THREE.Mesh(new THREE.CircleGeometry(.085, 20), bulbM); bu.rotation.x = Math.PI / 2; bu.position.y = -.102; hd.add(bu);
+    }
+  };
   for (const x of [-4.2, 4.2]) {
     const on2 = x > 0 && !!solo && onlinePosterOn();   // 오른쪽 한 장: 온라인 개인전 포스터와 그 포스터의 글
     const ex = solo, upcoming = solo && TODAY < solo.start_date, label = upcoming ? 'UPCOMING' : 'NOW ON VIEW';
@@ -5630,12 +5657,17 @@ const banners = [];
     }
     document.fonts.addEventListener('loadingdone', () => paint());   // 글꼴이 늦게 오면 다시 그린다
     const geo = new THREE.PlaneGeometry(W_, H_, 6, 24);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: THREE.DoubleSide }));
+    // 조명(작가님 2026-12-31): 위에서 비춘 것처럼 그림이 스스로 밝고, 위쪽이 더 밝다. 진짜 빛을 늘리지 않아 무겁지 않다
+    const bm = new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: THREE.DoubleSide, emissive: 0xfff0d8, emissiveMap: t, emissiveIntensity: .62 });
+    bm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float u = vEmissiveMapUv.y; totalEmissiveRadiance = (totalEmissiveRadiance + vec3(.030, .024, .016)) * mix(.5, 1.25, smoothstep(0., 1., u)); }`); };
+    const mesh = new THREE.Mesh(geo, bm);
     mesh.position.set(x, TOP - H_ / 2, 19.9); scene.add(mesh);
     // 위아래 가는 검은 봉, 위 봉은 벽에서 나온 짧은 받침 둘에 걸린다
     for (const yy of [TOP + .03]) { /* 아래 막대는 뺌(작가님: 바람에 나부끼는데 막대만 가만히 있어 어색) */ const bar = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, W_ + .12, 10), M.steel); bar.rotation.z = Math.PI / 2; bar.position.set(x, yy, 19.9); scene.add(bar); }
     for (const sx of [-1, 1]) boxMM(x + sx * (W_ / 2 - .1) - .02, x + sx * (W_ / 2 - .1) + .02, TOP + .01, TOP + .05, 19.55, 19.9, M.steel);
     banners.push({ mesh, base: geo.attributes.position.array.slice(), h: H_, phase: x });
+    bannerLamp(x, TOP, W_);
     if (ex) pickable(mesh, { kind: (upcoming ? `UPCOMING · D-${dday(ex)}` : 'NOW ON VIEW') + ' · ' + ex.type, title: ex.title, meta: on2 ? ONLINE_DATES + ' · shinhaedal.com' : `${dfmt(ex)} · ${ex.venue}`,
       img: on2 ? SUN_POSTER : posterSrc(ex),
       exTitle: ex.work_nos ? '출품작' : undefined, ex: ex.work_nos ? ex.work_nos.split(',').map(id => (WORKS_INDEX.find(w => w.id === id.trim()) || {}).title || id) : undefined,
