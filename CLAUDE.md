@@ -53,6 +53,11 @@
 - 구역 이름·클릭 이름은 collect.php 가 형식만 검사한다 — 새 구역을 더해도 카페24 파일은 다시 올릴 필요 없다(새 '페이지'일 때만 필요).
 - 같은 사이트 안 링크는 바깥 링크(`out`)로 세지 않는다(`outKind`).
 
+## 링크 모음(`link/`, 2026-12-31)
+- 인스타그램 프로필 등에 거는 페이지. 작가가 직접 만든 디자인을 그대로 옮긴 것이라 사이트 디자인 규칙(글꼴·화살표 등)을 따르지 않는다. 메뉴·영문판·sitemap 에는 넣지 않았다.
+- 글꼴은 쓰인 글자 묶음만 `link/fonts/` 에 있다. 문구를 바꾸면 새 글자가 기본 글꼴로 보이지 않는지 확인한다. 전시 카드는 직접 적은 글이다(어드민과 연결 안 됨).
+- 통계: 버튼은 `data-link` → 클릭 `link_btn`(home·gallery·instagram·threads·blog·idus). 홈·갤러리로 가면 `?src=link` 로 들어온 곳이 '링크 모음'. 프로필마다 `/link/?src=ig_bio` 처럼 다르게 걸면 어디서 왔는지도 나뉜다.
+
 ## 확인하는 법
 - 로컬: 저장소 루트에서 `python3 -m http.server 8765` → Playwright
   (`import pw from '/opt/node-tools/node_modules/playwright/index.js'`, CommonJS라 default import, Chromium은 미리 설치됨).
