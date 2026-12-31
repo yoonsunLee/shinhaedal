@@ -255,6 +255,8 @@ window.shStat = window.shStat || function(){}; window.shStatWork = window.shStat
     return h ? 'other' : '';
   }
   var RULES = [
+    // 링크 모음(/link/) — 어느 버튼을 눌렀는지(home·gallery·instagram·threads·blog·idus)
+    ['a[data-link]', function(el){ return ['link_btn', el.getAttribute('data-link')]; }],
     // 공통: 메뉴·언어·바깥 링크
     ['body > nav .nav-menu a, #navOverlay a', function(el){ var k = outKind(el); return ['menu', k || (el.getAttribute('href') || '').replace(/^(\.\.\/)+|^\.\//, '/').replace(/^\/?/, '/').replace(/^\/en(?=\/)/, '')]; }],
     ['#langKo, #langEn', function(el){ return ['lang', el.id === 'langEn' ? 'en' : 'ko']; }],
