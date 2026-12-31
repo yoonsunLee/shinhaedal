@@ -250,7 +250,7 @@ def ld_home(lang):
             {"@type": "CollegeOrUniversity",
              "name": "단국대학교 법학과" if ko else "Dankook University, Department of Law"},
         ],
-        "sameAs": ["https://www.instagram.com/haedal_space/", BRAND_SHOP_URL],
+        "sameAs": ["https://www.instagram.com/haedal_jagae/", "https://www.instagram.com/haedal_space/", BRAND_SHOP_URL],
         "inLanguage": lang,
     }
     org = {
